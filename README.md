@@ -29,3 +29,11 @@ npm run benchmark -- --task all --architecture simple-monolith --mock-reference
 The first command runs the unchanged baseline and should fail feature acceptance while passing regression checks. The second verifies the evaluator against a reference patch. Both write synthetic artifacts under `.runs/`. They make no model calls and provide no research evidence.
 
 See [benchmark runtime](benchmark/README.md) for the execution limits and live-mode prerequisites.
+
+## Benchmark results
+
+<!-- ARCBENCH_RESULTS_START -->
+No eligible runs have been accepted yet.
+<!-- ARCBENCH_RESULTS_END -->
+
+See [the generated results](results/leaderboard.md), [contribution guide](CONTRIBUTING.md) and [methodology](METHODOLOGY.md).

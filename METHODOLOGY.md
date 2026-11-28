@@ -1,0 +1,21 @@
+# AI ArcBench methodology
+
+AI ArcBench measures coding-agent task performance across software architectures. The reference application is SplitBill. Compare equivalent baseline behavior using an identical TypeScript and Node stack, shared REST contract and independent tests.
+
+## Run design
+
+A run starts from a pinned baseline with one target backend and the same prompt within each task version. The default docs condition exposes the code and the helper files it needs. Each attempt uses a fresh agent session, isolated data and an independent evaluator. Record model, CLI version, tools, prompt hash, image IDs, task, seed, order, budget and environment. Run the schedule sequentially and keep timeouts, API failures, budget stops and cancellations.
+
+Success requires the selected model with a completed run, accepted scope, passing task acceptance, passing baseline regressions and passing implemented dependency checks. A passing patch is evidence about the specified behavior. Scope and dependency checks cover documented boundaries and cannot establish all aspects of code quality.
+
+## Metrics
+
+Track wall time independently. Record provider-reported API time, uncached input tokens, output tokens, cache reads, cache writes and USD estimates when available. Unknown values are null. Do not substitute zero or treat cost estimates as invoices. Preserve reported cache counts and disclose preexisting cache, any concurrency and interruptions.
+
+Report attempts and success rate before time or cost. For each matched configuration give observed counts, medians and quartiles for all attempts and separately for successful attempts. Timeouts are censored at the run cap. Keep their counts visible. Use paired blocks by task and repetition for controlled comparisons. Avoid treating failures as cheaper successful solutions.
+
+## Evidence and interpretation
+
+Community submissions supply artifacts and self-reported telemetry. Hash and schema validation protect reproducibility within a submission. An isolated rerun can independently validate patch behavior. Independently reproduced telemetry requires a fresh controlled run. The reporting tool excludes synthetic fixtures and keeps community summaries separate from the controlled pilot analysis.
+
+Architectural profiles differ beyond their file organization, including size and stylistic implementation choices. One application, three tasks and few repetitions cannot establish a universal ranking. A separate experiment should hold code fixed and vary only documentation.

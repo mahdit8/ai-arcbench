@@ -1,0 +1,45 @@
+name: Benchmark submission validation
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    paths: ['submissions/**']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out trusted base
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts
+      - name: Fetch proposed artifacts as Git objects
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+      - name: Validate proposed artifacts with the base evaluator
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVALUATOR_IMAGE: ${{ vars.ARCBENCH_EVALUATOR_IMAGE }}
+        run: |
+          npm run submissions -- --base "$BASE_SHA" --head "$HEAD_SHA"
+          if [[ -n "$EVALUATOR_IMAGE" ]]; then
+            [[ "$EVALUATOR_IMAGE" =~ ^(docker.io/library/)?node@sha256:[0-9a-f]{64}$ ]]
+            docker pull "$EVALUATOR_IMAGE"
+            image_id="$(docker image inspect --format '{{.Id}}' "$EVALUATOR_IMAGE")"
+            npm run submissions -- --base "$BASE_SHA" --head "$HEAD_SHA" --evaluator-image "$image_id"
+          fi

@@ -14,10 +14,13 @@
     "start": "node start.ts",
     "test": "node --test tests/baseline/*.test.ts tests/architecture/*.test.ts tests/benchmark/*.test.ts",
     "check": "tsc --noEmit",
-    "benchmark": "node benchmark/runner/run.ts"
+    "benchmark": "node benchmark/runner/run.ts",
+    "submissions": "node benchmark/validators/submissions.ts",
+    "results": "node benchmark/reporters/generate.ts"
   },
   "devDependencies": {
     "@types/node": "22.7.5",
+    "ajv": "8.20.0",
     "typescript": "5.9.3"
   }
 }

@@ -44,6 +44,7 @@ async function main() {
     throw new Error('The offline reference fixture applies only to the mock monolith.');
   }
   const model = args.model ?? (live ? '' : 'offline-fixture');
+  if (!/^[a-zA-Z0-9_.-]{1,100}$/.test(model)) throw new Error('Supply a model identifier.');
   const agentImage = live ? args['agent-image'] : undefined;
   const evaluatorImage = live ? args['evaluator-image'] : undefined;
   const budget = live ? Number(args['budget-usd']) : 0;

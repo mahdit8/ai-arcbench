@@ -46,3 +46,7 @@ NOR-23 freezes T001, T007 and T015 against the verified M2 baseline. A trusted H
 NOR-24 implements the offline runner, fresh scoped workspaces, deterministic scheduling, patch capture, isolated evaluation, failure records and versioned artifacts. The Claude Code adapter targets the locally inspected 2.1.330 CLI and its documented result schema. Docker is unavailable on this machine, so the container lane and live provider call are pending an approved preflight.
 
 The 16 local tests passed. The offline matrix correctly rejected the unchanged baseline on all 18 task/profile pairs while all regression and architecture checks passed. Three positive reference runs passed. These 21 runs used no provider.
+
+## M4 — Contributions and results
+
+NOR-25 adds versioned schemas, strict artifact and Git-blob validation, scope-limited patch application and a read-only submission CI workflow. NOR-26 adds deterministic aggregated JSON, CSV, Markdown and README reporting. The checked-in results are empty because only synthetic runs exist. The complete 19-test local suite passed, along with local validation of three real offline-run artifact bundles and both workflow YAML files. Hosted GitHub Actions and Docker patch re-evaluation still need a deployed preflight.

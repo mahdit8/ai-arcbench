@@ -1,0 +1,220 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "runId",
+    "architecture",
+    "language",
+    "task",
+    "taskVersion",
+    "promptSha256",
+    "baseline",
+    "evaluatorRevision",
+    "runnerVersion",
+    "agent",
+    "agentVersion",
+    "modelRequested",
+    "modelsObserved",
+    "settingsSha256",
+    "docsCondition",
+    "seed",
+    "order",
+    "repetition",
+    "startedAt",
+    "finishedAt",
+    "timeoutMs",
+    "budgetUsd",
+    "platform",
+    "evaluationImage",
+    "agentImage",
+    "synthetic",
+    "evidence",
+    "artifactHashes"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "architecture": {
+      "enum": [
+        "simple-monolith",
+        "layered",
+        "clean",
+        "hexagonal",
+        "vertical-slice",
+        "modular-monolith"
+      ]
+    },
+    "language": {
+      "enum": [
+        "typescript"
+      ]
+    },
+    "task": {
+      "enum": [
+        "T001",
+        "T007",
+        "T015"
+      ]
+    },
+    "taskVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "promptSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "baseline": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "evaluatorRevision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "runnerVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "agent": {
+      "enum": [
+        "mock",
+        "claude-code"
+      ]
+    },
+    "agentVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "modelRequested": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,100}$"
+    },
+    "modelsObserved": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]{1,100}$"
+      },
+      "uniqueItems": true,
+      "maxItems": 50
+    },
+    "settingsSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "docsCondition": {
+      "enum": [
+        "none"
+      ]
+    },
+    "seed": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,100}$"
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 360
+    },
+    "repetition": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20
+    },
+    "startedAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "finishedAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "timeoutMs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1800000
+    },
+    "budgetUsd": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    "platform": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,40} [A-Za-z0-9_.-]{1,40} [A-Za-z0-9_.-]{1,100} v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "evaluationImage": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "agentImage": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "evidence": {
+      "enum": [
+        "synthetic",
+        "community-submitted"
+      ]
+    },
+    "artifactHashes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metrics.json",
+        "test-results.json",
+        "changes.patch",
+        "summary.md",
+        "telemetry.jsonl"
+      ],
+      "properties": {
+        "metrics.json": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "test-results.json": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "changes.patch": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "summary.md": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "telemetry.jsonl": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}
