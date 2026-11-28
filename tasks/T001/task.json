@@ -1,0 +1,18 @@
+{
+  "id": "T001",
+  "title": "Percentage-based expense splits",
+  "version": "0.1.0",
+  "status": "frozen",
+  "baselineCommit": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+  "prompt": "prompt.md",
+  "acceptance": "acceptance.md",
+  "allowedChanges": [
+    "architectures/{target}/**/*.ts"
+  ],
+  "timeoutSeconds": 900,
+  "budget": {
+    "currency": "USD",
+    "maxCost": 0
+  },
+  "evaluator": "tests/acceptance/task.test.ts"
+}

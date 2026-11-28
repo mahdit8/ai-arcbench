@@ -18,3 +18,14 @@ Open http://127.0.0.1:4310. Choose any of the six architectures in the header. E
 Root startup accepts `WEB_PORT`, `MONOLITH_PORT`, `LAYERED_PORT`, `CLEAN_PORT`, `HEXAGONAL_PORT`, `VERTICAL_SLICE_PORT` and `MODULAR_MONOLITH_PORT`. Set `PORT` to override a standalone service's port and configure the web server's backend endpoints with their respective environment variables. `ARCBENCH_DATA_DIR` overrides the per-process default `.data/` directory. Set an absolute path to use the same location with root and standalone commands.
 
 The [OpenAPI contract](specification/openapi.yaml), [business rules](specification/business-rules.md) and [architecture profiles](specification/architecture-profiles.md) define the baseline. See [implementation status](docs/IMPLEMENTATION_STATUS.md) for verified features.
+
+## Run an offline benchmark
+
+```sh
+npm run benchmark -- --task all --architecture all --seed demo
+npm run benchmark -- --task all --architecture simple-monolith --mock-reference
+```
+
+The first command runs the unchanged baseline and should fail feature acceptance while passing regression checks. The second verifies the evaluator against a reference patch. Both write synthetic artifacts under `.runs/`. They make no model calls and provide no research evidence.
+
+See [benchmark runtime](benchmark/README.md) for the execution limits and live-mode prerequisites.

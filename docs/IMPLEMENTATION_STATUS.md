@@ -36,3 +36,13 @@ Counts cover TypeScript within each backend directory, excluding shared tooling 
 ## Remaining work
 
 M3 starts with NOR-23, freezing versioned challenges and independent acceptance. NOR-24 adds the runner. M4–M5 cover community submissions and the controlled pilot.
+
+## M3 — Frozen benchmark challenges
+
+NOR-23 freezes T001, T007 and T015 against the verified M2 baseline. A trusted HTTP evaluator checks exact allocation, edit and reversal accounting, duplicate identity and concurrency, rejection behavior and restart persistence. The suite passed all seven acceptance cases against the isolated reference candidate. The baseline suite continued to pass for all six profiles.
+
+### Runner and adapter
+
+NOR-24 implements the offline runner, fresh scoped workspaces, deterministic scheduling, patch capture, isolated evaluation, failure records and versioned artifacts. The Claude Code adapter targets the locally inspected 2.1.330 CLI and its documented result schema. Docker is unavailable on this machine, so the container lane and live provider call are pending an approved preflight.
+
+The 16 local tests passed. The offline matrix correctly rejected the unchanged baseline on all 18 task/profile pairs while all regression and architecture checks passed. Three positive reference runs passed. These 21 runs used no provider.

@@ -1,42 +1,21 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
+import { resolve } from 'node:path';
 import { deepEqual, equal, match, ok } from 'node:assert/strict';
 import { test } from 'node:test';
 import { profiles } from '../../tooling/profiles.ts';
 import type { Expense, Group, GroupDetail, Member } from '../../specification/contract.ts';
 
-async function availablePort() {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('No loopback port allocated.');
-  await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  return address.port;
-}
+import { openBackend } from '../support/backend.ts';
 
-async function stop(child: ChildProcess) {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  const exited = once(child, 'exit');
-  child.kill();
-  await exited;
-}
+const selected = process.env.ARCBENCH_TEST_PROFILE;
+const root = resolve(process.env.ARCBENCH_TEST_ROOT ?? '.');
+const chosen = profiles.filter(({ id }) => !selected || selected === id);
+ok(chosen.length, 'Unknown backend profile.');
 
-for (const { id } of profiles) {
+for (const { id } of chosen) {
   test(id + ' satisfies the baseline HTTP contract', { timeout: 15000 }, async t => {
-    const dataDir = await mkdtemp(join(tmpdir(), 'arcbench-test-'));
-    const port = await availablePort();
-    const origin = 'http://127.0.0.1:' + port;
-    let child: ChildProcess | undefined;
-    let stderr = '';
-    t.after(async () => {
-      if (child) await stop(child);
-      await rm(dataDir, { recursive: true, force: true });
-    });
+    const backend = await openBackend(root, id);
+    const { origin } = backend;
+    t.after(() => backend.close());
 
     async function call<T>(path: string, expected: number, body?: unknown): Promise<T> {
       const response = await fetch(origin + path, body === undefined ? undefined : {
@@ -48,29 +27,7 @@ for (const { id } of profiles) {
       return data as T;
     }
 
-    async function boot() {
-      child = spawn(process.execPath, ['architectures/' + id + '/server.ts'], {
-        env: { ...process.env, PORT: String(port), ARCBENCH_DATA_DIR: dataDir },
-        stdio: ['ignore', 'ignore', 'pipe']
-      });
-      child.stderr?.on('data', data => { stderr += data; });
-      for (let attempt = 0; attempt < 80; attempt++) {
-        if (child.exitCode !== null) break;
-        try {
-          const result = await fetch(origin + '/health', { signal: AbortSignal.timeout(200) });
-          if (result.ok) {
-            deepEqual(await result.json(), { architecture: id, status: 'ok' });
-            return;
-          }
-        } catch {
-          // Wait for the backend process.
-        }
-        await delay(50);
-      }
-      throw new Error('Backend did not start. ' + stderr);
-    }
-
-    await boot();
+    await backend.restart();
     const seeds = await call<Group[]>('/groups', 200);
     deepEqual(seeds.map(group => group.name), ['Japan Trip']);
     await call('/groups', 400, { name: 'Test', currency: 'jpy' });
@@ -121,8 +78,7 @@ for (const { id } of profiles) {
     equal(invalid.status, 400);
     ok((await invalid.json()).error);
 
-    if (child) await stop(child);
-    await boot();
+    await backend.restart();
     deepEqual(await call<GroupDetail>(path, 200), updated);
 
     deepEqual(await call('/demo/reset', 200, {}), seeds);

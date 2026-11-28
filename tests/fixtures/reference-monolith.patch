@@ -1,0 +1,111 @@
+diff --git a/architectures/simple-monolith/server.ts b/architectures/simple-monolith/server.ts
+index cd1da4d..d92799a 100644
+--- a/architectures/simple-monolith/server.ts
++++ b/architectures/simple-monolith/server.ts
+@@ -1,5 +1,5 @@
+ import { randomUUID } from 'node:crypto';
+-import { moneyLimit, type GroupDetail, type Group, type Member } from '../../specification/contract.ts';
++import { moneyLimit, type GroupDetail, type Group, type Member, type Expense } from '../../specification/contract.ts';
+ import { demo } from '../../specification/demo.ts';
+ import { http, HttpError, json, jsonBody } from '../../tooling/http.ts';
+ import { backendOptions, openSnapshot } from '../../tooling/storage.ts';
+@@ -7,7 +7,30 @@ import { backendOptions, openSnapshot } from '../../tooling/storage.ts';
+ const architecture = 'simple-monolith';
+ const options = backendOptions(architecture, 4311);
+ const store = openSnapshot(options.data, demo);
+-type RecordGroup = ReturnType<typeof demo>[number];
++type Entry = Expense & { reversedAt?: string; percentages?: { memberId: string; basisPoints: number }[] };
++type RecordGroup = Omit<ReturnType<typeof demo>[number], 'expenses'> & { expenses: Entry[] };
++
++function weighted(body: Record<string, unknown>, ids: string[], amount: number) {
++  if (!Array.isArray(body.percentages) || body.percentages.length !== ids.length) throw new HttpError(400, 'Invalid weights.');
++  const points = new Map<string, number>();
++  for (const row of body.percentages) {
++    if (!row || !ids.includes(row.memberId) || points.has(row.memberId) ||
++        !Number.isInteger(row.basisPoints) || row.basisPoints < 1 || row.basisPoints > 10000) {
++      throw new HttpError(400, 'Invalid weights.');
++    }
++    points.set(row.memberId, row.basisPoints);
++  }
++  if ([...points.values()].reduce((total, value) => total + value, 0) !== 10000) throw new HttpError(400, 'Invalid total.');
++  const percentages = ids.map(memberId => ({ memberId, basisPoints: points.get(memberId)! }));
++  const parts = percentages.map(({ memberId, basisPoints }) => {
++    const part = BigInt(amount) * BigInt(basisPoints);
++    return { memberId, amount: Number(part / 10000n), leftover: Number(part % 10000n) };
++  });
++  const spare = amount - parts.reduce((total, part) => total + part.amount, 0);
++  const ranked = [...parts].sort((a,b) => b.leftover-a.leftover || a.memberId.localeCompare(b.memberId));
++  for (const part of ranked.slice(0, spare)) part.amount++;
++  return { percentages, shares: parts.map(({memberId,amount}) => ({memberId,amount})) };
++}
+
+ function header({ id, name, currency, createdAt }: Group): Group {
+   return { id, name, currency, createdAt };
+@@ -16,6 +39,7 @@ function header({ id, name, currency, createdAt }: Group): Group {
+ function balances(group: RecordGroup): GroupDetail['balances'] {
+   const amounts = new Map(group.members.map(member => [member.id, 0]));
+   for (const expense of group.expenses) {
++    if (expense.reversedAt) continue;
+     amounts.set(expense.payerId, amounts.get(expense.payerId)! + expense.amount);
+     for (const share of expense.shares) {
+       amounts.set(share.memberId, amounts.get(share.memberId)! - share.amount);
+@@ -72,6 +96,29 @@ http(async (req, res) => {
+     store.save([...store.read(), group]);
+     return json(res, 201, header(group));
+   }
++  const change = /^\/groups\/([^/]+)\/expenses\/([^/]+)(\/reverse)?$/.exec(path);
++  if (change && ((method === 'PUT' && !change[3]) || (method === 'POST' && change[3]))) {
++    const input = method === 'PUT' ? await jsonBody(req) : {};
++    const all: RecordGroup[] = store.read();
++    const original = all.find(group => group.id === change[1]);
++    const entry = original?.expenses.find(expense => expense.id === change[2]);
++    if (!entry || !original) throw new HttpError(404, 'Unknown expense.');
++    if (entry.reversedAt) throw new HttpError(409, 'Already reversed.');
++    let next: Entry;
++    if (change[3]) {
++      next = { ...entry, reversedAt: new Date().toISOString() };
++    } else {
++      const payerId = memberId(original.members, input.payerId);
++      if (!Array.isArray(input.participantIds) || !input.participantIds.length) throw new HttpError(400, 'Select participants.');
++      const participantIds = input.participantIds.map(id => memberId(original.members, id)).sort();
++      if (new Set(participantIds).size !== participantIds.length) throw new HttpError(400, 'Duplicate participants.');
++      const amount = entryAmount(input.amount, original.expenses.filter(item => item.id !== entry.id && !item.reversedAt));
++      const shares = participantIds.map((memberId, index) => ({ memberId, amount: Math.floor((amount + participantIds.length - 1 - index) / participantIds.length) }));
++      next = { ...entry, description: text(input.description), amount, payerId, participantIds, shares };
++    }
++    store.save(all.map(group => group.id === original.id ? { ...group, expenses: group.expenses.map(e => e.id === entry.id ? next : e) } : group));
++    return json(res, 200, next);
++  }
+   const match = /^\/groups\/([^/]+)(?:\/(members|expenses|settlements))?$/.exec(path);
+   if (!match || (match[2] ? method !== 'POST' : method !== 'GET')) {
+     throw new HttpError(404, 'Route not found.');
+@@ -82,7 +129,7 @@ http(async (req, res) => {
+   if (!original) throw new HttpError(404, 'Group not found.');
+   if (!match[2]) return json(res, 200, { ...original, balances: balances(original) });
+
+-  const group = structuredClone(original);
++  const group: RecordGroup = structuredClone(original);
+   const id = randomUUID();
+   const createdAt = new Date().toISOString();
+   let record;
+@@ -100,13 +147,19 @@ http(async (req, res) => {
+       if (new Set(participantIds).size !== participantIds.length) {
+         throw new HttpError(400, 'Select each participant once.');
+       }
+-      const amount = entryAmount(body.amount, group.expenses);
++      const amount = entryAmount(body.amount, group.expenses.filter(item => !item.reversedAt));
+       const base = Math.floor(amount / participantIds.length);
+       const remaining = amount % participantIds.length;
+       record = {
+         id, createdAt, description: text(body.description), payerId, participantIds, amount,
+         shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
+       };
++      if ('percentages' in body) record = { ...record, ...weighted(body, participantIds, amount) };
++      const candidate = record;
++      if (group.expenses.some(item => item.payerId === payerId && item.amount === amount &&
++          item.description === candidate.description && JSON.stringify(item.participantIds) === JSON.stringify(participantIds))) {
++        throw new HttpError(409, 'Duplicate expense.');
++      }
+       group.expenses.push(record);
+       break;
+     }

@@ -5,7 +5,11 @@ import { test } from 'node:test';
 import ts from 'typescript';
 import { profiles } from '../../tooling/profiles.ts';
 
-const architectures = resolve('architectures');
+const base = resolve(process.env.ARCBENCH_TEST_ROOT ?? '.');
+const architectures = join(base, 'architectures');
+const selected = process.env.ARCBENCH_TEST_PROFILE;
+const chosen = profiles.filter(({ id }) => !selected || selected === id);
+ok(chosen.length, 'Unknown backend profile.');
 
 function filesUnder(path: string): string[] {
   return readdirSync(path, { withFileTypes: true }).flatMap(entry => {
@@ -26,7 +30,7 @@ function importsFrom(path: string) {
   return imports;
 }
 
-for (const { id } of profiles) {
+for (const { id } of chosen) {
   test(id + ' respects its architecture boundaries', () => {
     const root = join(architectures, id);
     for (const file of filesUnder(root)) {
@@ -47,10 +51,10 @@ for (const { id } of profiles) {
 
         if (id === 'clean' && ['entities', 'use-cases'].includes(source[0])) {
           const internal = inside[0] === 'entities' || (source[0] === 'use-cases' && inside[0] === 'use-cases');
-          ok(internal || target === resolve('specification/contract.ts'), fail);
+          ok(internal || target === join(base, 'specification/contract.ts'), fail);
         }
         if (id === 'hexagonal' && source[0] === 'core') {
-          ok(inside[0] === 'core' || target === resolve('specification/contract.ts'), fail);
+          ok(inside[0] === 'core' || target === join(base, 'specification/contract.ts'), fail);
         }
         if (id === 'modular-monolith' && source[0] === 'modules' && inside[0] === 'modules' && source[1] !== inside[1]) {
           ok(inside[2] === 'index.ts' && inside.length === 3, fail);

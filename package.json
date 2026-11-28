@@ -12,8 +12,9 @@
   ],
   "scripts": {
     "start": "node start.ts",
-    "test": "node --test tests/baseline/*.test.ts tests/architecture/*.test.ts",
-    "check": "tsc --noEmit"
+    "test": "node --test tests/baseline/*.test.ts tests/architecture/*.test.ts tests/benchmark/*.test.ts",
+    "check": "tsc --noEmit",
+    "benchmark": "node benchmark/runner/run.ts"
   },
   "devDependencies": {
     "@types/node": "22.7.5",

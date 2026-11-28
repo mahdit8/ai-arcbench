@@ -1,0 +1,42 @@
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Manifest, Metrics, TestResults } from '../schemas/run.ts';
+import { sha256 } from './task.ts';
+
+const pretty = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
+export const artifactNames = ['metrics.json', 'test-results.json', 'changes.patch', 'summary.md', 'telemetry.jsonl'] as const;
+
+export function summaryText(manifest: Omit<Manifest, 'artifactHashes'>, metrics: Metrics, tests: TestResults) {
+  return [
+    '# Benchmark run ' + manifest.runId, '',
+    'Task ' + manifest.task + ' (' + manifest.taskVersion + ') on ' + manifest.architecture + '.',
+    'Agent outcome ' + metrics.agentOutcome + '. Evaluation ' + (metrics.success ? 'passed' : 'did not pass') + '.',
+    'Acceptance ' + tests.acceptance + ', baseline ' + tests.baseline + ', architecture ' + tests.architecture + ', scope ' + tests.scope + '.',
+    'Evidence ' + manifest.evidence + '.', ''
+  ].join('\n');
+}
+
+export function telemetryText(manifest: Omit<Manifest, 'artifactHashes'>, metrics: Metrics) {
+  const { agentOutcome, wallMs, apiMs, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, turns, toolCalls } = metrics;
+  return JSON.stringify({ type: 'result', agent: manifest.agent, agentOutcome, wallMs, apiMs, inputTokens,
+    outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, turns, toolCalls, modelsObserved: manifest.modelsObserved }) + '\n';
+}
+
+export function writeArtifacts(output: string, manifest: Omit<Manifest, 'artifactHashes'>, metrics: Metrics, tests: TestResults, patch: string) {
+  const artifacts = {
+    'metrics.json': pretty(metrics), 'test-results.json': pretty(tests), 'changes.patch': patch,
+    'summary.md': summaryText(manifest, metrics, tests), 'telemetry.jsonl': telemetryText(manifest, metrics)
+  };
+  const artifactHashes = Object.fromEntries(artifactNames.map(name => [name, sha256(artifacts[name])]));
+  mkdirSync(output, { recursive: true });
+  const pending = mkdtempSync(join(output, '.pending-'));
+  const run = join(output, manifest.runId);
+  try {
+    for (const name of artifactNames) writeFileSync(join(pending, name), artifacts[name], { flag: 'wx' });
+    writeFileSync(join(pending, 'manifest.json'), pretty({ ...manifest, artifactHashes }), { flag: 'wx' });
+    renameSync(pending, run);
+  } finally {
+    rmSync(pending, { recursive: true, force: true });
+  }
+  return run;
+}

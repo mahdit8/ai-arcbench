@@ -1,0 +1,73 @@
+import { execFileSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const shared = ['specification/contract.ts', 'specification/demo.ts', 'tooling/http.ts', 'tooling/storage.ts', 'tooling/routing.ts'];
+
+export function git(root: string, args: string[], input?: string) {
+  return execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], {
+    cwd: root, input, encoding: 'utf8', maxBuffer: 2_000_000,
+    env: { PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
+    stdio: ['pipe', 'pipe', 'pipe']
+  });
+}
+
+export function allowedPath(path: string, profile: string) {
+  const prefix = 'architectures/' + profile + '/';
+  return path.startsWith(prefix) &&
+    /^(?:[a-zA-Z0-9][a-zA-Z0-9_.-]*\/)*[a-zA-Z0-9][a-zA-Z0-9_.-]*\.ts$/.test(path.slice(prefix.length));
+}
+
+export function rejectUnsafeTree(path: string, maxFiles = 250) {
+  let files = 0;
+  function visit(directory: string) {
+    for (const item of readdirSync(directory, { withFileTypes: true })) {
+      if (++files > maxFiles) throw new Error('Workspace exceeds its file limit.');
+      if (item.name.startsWith('.')) throw new Error('Workspace contains hidden paths.');
+      const target = join(directory, item.name);
+      if (item.isDirectory()) visit(target);
+      else if (!item.isFile() || statSync(target).size > 200_000 || statSync(target).nlink !== 1) {
+        throw new Error('Workspace contains an unsupported file.');
+      }
+    }
+  }
+  visit(path);
+}
+
+export function workspace(sourceRepo: string, baseline: string, profile: string) {
+  if (!/^[a-z][a-z-]+$/.test(profile) || !/^[0-9a-f]{40}$/.test(baseline)) throw new Error('Invalid workspace selection.');
+  const directory = mkdtempSync(join(realpathSync(tmpdir()), 'arcbench-run-'));
+  // The Docker guest user must be able to traverse the mounted source.
+  chmodSync(directory, 0o700);
+  const root = join(directory, 'source');
+  const metadata = join(directory, 'git');
+  const localGit = (args: string[]) => git(root, ['--git-dir=' + metadata, '--work-tree=' + root, ...args]);
+  try {
+    mkdirSync(root);
+    const archive = execFileSync('git', ['archive', '--format=tar', baseline, '--', 'architectures/' + profile, ...shared], {
+      cwd: sourceRepo, maxBuffer: 2_000_000, stdio: ['ignore', 'pipe', 'pipe']
+    });
+    execFileSync('tar', ['-xf', '-', '-C', root], { input: archive, stdio: ['pipe', 'ignore', 'pipe'] });
+    rejectUnsafeTree(root);
+    localGit(['init', '-q']);
+    localGit(['add', '--all', '--', '.']);
+    const first = localGit(['write-tree']).trim();
+    return {
+      root,
+      capture() {
+        rejectUnsafeTree(root);
+        localGit(['add', '-f', '--all', '--', '.']);
+        const paths = localGit(['diff', '--cached', '--name-only', '--no-renames', '-z', first]).split('\0').filter(Boolean);
+        const allowed = paths.every(path => allowedPath(path, profile));
+        if (!allowed) return { paths, allowed, patch: '' };
+        const patch = localGit(['diff', '--cached', '--binary', '--no-renames', '--no-ext-diff', '--no-textconv', first]);
+        return { paths, allowed, patch };
+      },
+      close() { rmSync(directory, { recursive: true, force: true }); }
+    };
+  } catch (error) {
+    rmSync(directory, { recursive: true, force: true });
+    throw error;
+  }
+}
