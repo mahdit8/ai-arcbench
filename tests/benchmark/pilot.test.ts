@@ -12,7 +12,7 @@ function attempt(order: number, success: boolean, wallMs: number): Run {
       order, repetition: placement.repetition, seed: pilot.seed, synthetic: false,
       evaluatorRevision: 'modelled-evaluator', modelRequested: 'modelled-model', modelsObserved: ['modelled-model'], settingsSha256: 'fixed-settings'
     },
-    metrics: { success, wallMs, costUsd: success ? wallMs / 100 : null, agentOutcome: success ? 'completed' : 'timeout' }
+    metrics: { success, wallMs, inputTokens: wallMs * 10, outputTokens: 100, cacheReadTokens: 20, cacheWriteTokens: 10, costUsd: success ? wallMs / 100 : null, agentOutcome: success ? 'completed' : 'timeout' }
   } as Run;
 }
 
@@ -35,6 +35,7 @@ test('pilot pairs successful attempts and reports missing and censored records',
   equal(pairs.controlOnlyPassed, 1);
   deepEqual(pairs.pairedWallMsDifference, { n: 1, median: 25, q1: 25, q3: 25 });
   equal(pairs.pairedCostUsdDifference.median, 0.25);
+  equal(pairs.pairedTokenDifference.median, 250);
 });
 
 test('pilot rejects a duplicate, out-of-order or mixed configuration', () => {

@@ -55,4 +55,4 @@ NOR-25 adds versioned schemas, strict artifact and Git-blob validation, scope-li
 
 NOR-27 has a frozen 54-attempt schedule, related-work notes, a separate documentation experiment design and a pilot analyzer. The local rehearsal recorded all 54 expected task rejections with passing regression, architecture and scope checks. The analyzer verified the full schedule, 18 task/profile cells, and five matched comparisons. The final local suite passed all 21 tests.
 
-Live M5 data collection needs a Docker host preflight and explicit approval of the exact Claude model and USD spend. Hosted GitHub Actions, independently reproduced live data, findings and publication are pending.
+Live M5 data collection needs a Docker host preflight and an authorized live run with an exact Claude model. Hosted GitHub Actions, independently reproduced live data, findings and publication are pending.

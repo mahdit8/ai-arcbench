@@ -4,7 +4,7 @@ import { dockerRun, mount } from '../../benchmark/runner/docker.ts';
 
 type Job = {
   id: string; root: string; profile: string; model: string;
-  prompt: string; budget: number; timeoutMs: number; image: string; signal: AbortSignal;
+  prompt: string; timeoutMs: number; image: string; signal: AbortSignal;
 };
 
 const toolset = 'Read,Glob,Grep,Edit,Write';
@@ -13,10 +13,10 @@ export const settings = {
   mode: 'bare', permissionMode: 'acceptEdits', tools: toolset.split(','), sessionPersistence: false
 } as const;
 
-export function cliArgs(model: string, budget: number) {
+export function cliArgs(model: string) {
   return ['--bare', '--print', '--output-format', 'stream-json', '--verbose', '--model', model,
     '--no-session-persistence', '--strict-mcp-config', '--setting-sources', '', '--permission-mode', 'acceptEdits',
-    '--permission-prompts', 'none', '--tools', toolset, '--allowedTools', toolset, '--max-budget-usd', String(budget)];
+    '--permission-prompts', 'none', '--tools', toolset, '--allowedTools', toolset];
 }
 
 export async function claudeVersion(image: string) {
@@ -38,7 +38,7 @@ export async function runClaude(job: Job) {
     '--env', 'DISABLE_TELEMETRY=1', '--env', 'DISABLE_ERROR_REPORTING=1',
     ...mount(job.root, '/work'),
     ...mount(join(job.root, profilePath), '/work/' + profilePath, false),
-    '--entrypoint', 'claude', job.image, ...cliArgs(job.model, job.budget)
+    '--entrypoint', 'claude', job.image, ...cliArgs(job.model)
   ], { input: job.prompt, timeoutMs: job.timeoutMs, maxBytes: 8_000_000, signal: job.signal });
 
   const parsed = parseClaude(run.stdout);

@@ -10,9 +10,5 @@
     "architectures/{target}/**/*.ts"
   ],
   "timeoutSeconds": 900,
-  "budget": {
-    "currency": "USD",
-    "maxCost": 0
-  },
   "evaluator": "tests/acceptance/task.test.ts"
 }

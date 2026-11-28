@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { totalTokens } from '../reporters/tokens.ts';
 import { distribution } from '../reporters/results.ts';
 import { readArtifacts, validateArtifacts, type Run } from '../validators/artifacts.ts';
 import { pilot, pilotSchedule } from './design.ts';
@@ -62,6 +63,8 @@ export function analyzePilot(runs: Run[], offline: boolean) {
       successes: successful.length, failures: attempts.length - successful.length, withoutExactModel,
       failureOutcomes, timeouts: failureOutcomes.timeout ?? 0,
       successRate: attempts.length ? successful.length / attempts.length : null,
+      totalTokens: distribution(attempts.map(totalTokens)),
+      totalTokensSuccessful: distribution(successful.map(totalTokens)),
       wallMsSuccessful: distribution(successful.map(metric => metric.wallMs)),
       costUsdSuccessful: distribution(successful.map(metric => metric.costUsd))
     };
@@ -73,6 +76,7 @@ export function analyzePilot(runs: Run[], offline: boolean) {
     let treatmentOnlyPassed = 0;
     let controlOnlyPassed = 0;
     let neitherPassed = 0;
+    const tokens: number[] = [];
     const elapsed: number[] = [];
     const cost: number[] = [];
     for (const task of pilot.tasks) {
@@ -83,6 +87,9 @@ export function analyzePilot(runs: Run[], offline: boolean) {
         completePairs++;
         if (treatment.success && control.success) {
           bothPassed++;
+          const treatmentTokens = totalTokens(treatment);
+          const controlTokens = totalTokens(control);
+          if (treatmentTokens !== null && controlTokens !== null) tokens.push(treatmentTokens - controlTokens);
           elapsed.push(treatment.wallMs - control.wallMs);
           if (treatment.costUsd !== null && control.costUsd !== null) cost.push(treatment.costUsd - control.costUsd);
         } else if (treatment.success) treatmentOnlyPassed++;
@@ -93,6 +100,7 @@ export function analyzePilot(runs: Run[], offline: boolean) {
     return {
       architecture, control: pilot.control, plannedPairs: pilot.tasks.length * pilot.repetitions, completePairs,
       bothPassed, treatmentOnlyPassed, controlOnlyPassed, neitherPassed,
+      pairedTokenDifference: distribution(tokens),
       pairedWallMsDifference: distribution(elapsed), pairedCostUsdDifference: distribution(cost)
     };
   });

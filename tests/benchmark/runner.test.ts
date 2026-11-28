@@ -25,7 +25,8 @@ test('Claude telemetry retains cache counts and discards agent content', () => {
   });
   equal(parseClaude('no JSON').metrics.inputTokens, null);
   equal(parseClaude('{"type":"result","subtype":"error_max_budget_usd"}').outcome, 'budget_exhausted');
-  ok(!cliArgs('test', 0.1).includes('--dangerously-skip-permissions'));
+  ok(!cliArgs('test').includes('--dangerously-skip-permissions'));
+  ok(!cliArgs('test').includes('--max-budget-usd'));
 });
 
 test('workspace contains one architecture, captures additions and rejects out-of-scope edits', () => {

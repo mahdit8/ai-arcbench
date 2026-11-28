@@ -66,10 +66,10 @@ export function validateArtifacts(repo: string, raw: ArtifactSource) {
 
   const isLive = manifest.agent === 'claude-code';
   if (isLive) {
-    assert(!manifest.synthetic && manifest.evidence === 'community-submitted' && manifest.budgetUsd > 0 &&
-      manifest.evaluationImage && manifest.agentImage, 'Live validation requires a budget and both image IDs.');
+    assert(!manifest.synthetic && manifest.evidence === 'community-submitted' &&
+      manifest.evaluationImage && manifest.agentImage, 'Live runs must identify both images.');
   } else {
-    assert(manifest.synthetic && manifest.evidence === 'synthetic' && manifest.budgetUsd === 0 && !manifest.modelsObserved.length &&
+    assert(manifest.synthetic && manifest.evidence === 'synthetic' && (manifest.budgetUsd === undefined || manifest.budgetUsd === 0) && !manifest.modelsObserved.length &&
       manifest.evaluationImage === null && manifest.agentImage === null && metrics.costUsd === null, 'Mock runs must be synthetic.');
   }
 

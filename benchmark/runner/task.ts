@@ -12,8 +12,8 @@ export function loadTask(root: string, id: string) {
   const task = JSON.parse(text);
   if (task.id !== id || task.status !== 'frozen' || !/^\d+\.\d+\.\d+$/.test(task.version) ||
       !/^[0-9a-f]{40}$/.test(task.baselineCommit) || !Number.isInteger(task.timeoutSeconds) ||
-      task.timeoutSeconds < 1 || task.timeoutSeconds > 1800 || task.budget?.currency !== 'USD' ||
-      task.budget.maxCost !== 0 || JSON.stringify(task.allowedChanges) !== '["architectures/{target}/**/*.ts"]' ||
+      task.timeoutSeconds < 1 || task.timeoutSeconds > 1800 ||
+      JSON.stringify(task.allowedChanges) !== '["architectures/{target}/**/*.ts"]' ||
       task.prompt !== 'prompt.md' || task.evaluator !== 'tests/acceptance/task.test.ts') {
     throw new Error('Task manifest does not match the supported frozen contract.');
   }

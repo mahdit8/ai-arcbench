@@ -1,6 +1,6 @@
 # AI ArcBench controlled pilot protocol
 
-Version 1. Live data collection is pending. The pilot asks whether coding-agent task success and the cost and time of successful attempts differ across the six SplitBill implementations. It is exploratory.
+Version 1. Live data collection is pending. The pilot asks whether coding-agent task success and the token consumption of matched attempts differs across the six SplitBill implementations. It is exploratory.
 
 ## Frozen design
 
@@ -12,7 +12,7 @@ Use one exact Claude model ID, one CLI version, fixed images and tool permission
 
 1. Execute the synthetic matrix locally and review the analysis. It should show 54 expected feature rejections with passing baseline, architecture and scope checks.
 2. On the pilot host, use trusted pinned images and verify the Docker evaluator on a known reference patch and untouched baseline. Inspect isolation and provider output, and confirm that the agent version and exact observed model are recorded.
-3. Record approval for the exact model, per-run client cap and total authorized ceiling before collecting live data. Use an approved API key and provider-side spend control. Review the configured schedule and allow headroom for possible estimate overshoot.
+3. Record the exact model and confirm live-run authorization. Use an approved API key and review the configured schedule before collecting data.
 4. Keep pilot artifacts separate from community submissions and protect any privately retained evidence. Report deviations, missing metrics and cancellations. Review publication venue requirements before release.
 
 Offline rehearsal:
@@ -26,7 +26,7 @@ For a live-approved environment, use the same design flags and a fresh output di
 
 ## Analysis and write-up
 
-Report per-task outcomes, exact model evidence and failure categories. Report count, median and quartiles for successful wall time and available cost estimates. Compare each architecture with the simple monolith by task and repetition. Report concordant and discordant success counts, and paired time differences only where both attempts succeeded. A paired cost difference also needs both costs. Discuss cache semantics, censored timeouts, unavailable telemetry, constrained tools and implementation differences. Three repetitions are suitable for checking feasibility and variability. Use the pilot to plan a larger experiment before making broader claims.
+Report per-task outcomes, exact model evidence and failure categories. Report count, median and quartiles for token consumption across all attempts and successful attempts. Report time and available cost estimates as secondary metrics. Compare each architecture with the simple monolith by task and repetition. Report concordant and discordant success counts, and paired token and time differences where both attempts succeeded. A token difference requires complete counts for each attempt. A paired cost difference also needs both costs. Discuss cache semantics, censored timeouts, unavailable telemetry, constrained tools and implementation differences. Three repetitions are suitable for checking feasibility and variability. Use the pilot to plan a larger experiment before making broader claims.
 
 The article can describe question, design, reproducibility, protocol deviations, results and threats to validity. Fill the results section only from reviewed live data.
 

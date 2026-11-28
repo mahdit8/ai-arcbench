@@ -15,7 +15,7 @@ import { loadTask, sha256 } from './task.ts';
 import { git, workspace } from './workspace.ts';
 import { schedule } from './schedule.ts';
 
-const runnerVersion = '0.1.0';
+const runnerVersion = '0.2.0';
 const repo = resolve('.');
 
 const options = {
@@ -23,7 +23,6 @@ const options = {
   task: { type: 'string', default: 'T001' }, architecture: { type: 'string', default: 'all' },
   repeat: { type: 'string', default: '1' }, seed: { type: 'string', default: 'arcbench-v1' },
   output: { type: 'string', default: '.runs' }, live: { type: 'boolean', default: false },
-  'budget-usd': { type: 'string' }, 'max-total-usd': { type: 'string' },
   'agent-image': { type: 'string' }, 'evaluator-image': { type: 'string' },
   'mock-reference': { type: 'boolean', default: false }
 } as const;
@@ -48,20 +47,14 @@ async function main() {
   if (!/^[a-zA-Z0-9_.-]{1,100}$/.test(model)) throw new Error('Supply a model identifier.');
   const agentImage = live ? args['agent-image'] : undefined;
   const evaluatorImage = live ? args['evaluator-image'] : undefined;
-  const budget = live ? Number(args['budget-usd']) : 0;
   const design = schedule(tasks, architectures.map(({ id }) => id), repeat, args.seed);
 
   let agentVersion = runnerVersion;
   if (live) {
-    const ceiling = Number(args['max-total-usd']);
-    const amount = /^(?:\d+)(?:\.\d{1,2})?$/;
-    const cents = (value: number) => Math.round(value * 100);
     if (!/^claude-[a-z-]+\d(?:[a-z0-9-]*\d)?-\d{8}$/.test(model) ||
-        !amount.test(args['budget-usd'] ?? '') || !amount.test(args['max-total-usd'] ?? '') ||
-        !Number.isFinite(ceiling) || !Number.isFinite(budget) || budget <= 0 ||
-        cents(budget) * design.length > cents(ceiling) || !agentImage || !evaluatorImage ||
+        !agentImage || !evaluatorImage ||
         !process.env.ANTHROPIC_API_KEY) {
-      throw new Error('Live runs require a dated Claude model ID, approved per-run and total USD caps, two pinned Docker images and ANTHROPIC_API_KEY.');
+      throw new Error('Live runs require a dated Claude model ID, two pinned Docker images and ANTHROPIC_API_KEY.');
     }
     if (git(repo, ['status', '--porcelain']).trim()) throw new Error('Commit local evaluator changes before a live run.');
     await requireImage(agentImage);
@@ -71,7 +64,7 @@ async function main() {
 
   const evaluatorRevision = git(repo, ['rev-parse', 'HEAD']).trim();
   const settingsSha256 = sha256(JSON.stringify(live
-    ? { ...settings, agentVersion, agentImage, evaluatorImage, budget }
+    ? { ...settings, agentVersion, agentImage, evaluatorImage }
     : { mockReference: args['mock-reference'] }));
   const cancellation = new AbortController();
   const cancel = () => cancellation.abort();
@@ -94,7 +87,7 @@ async function main() {
       const job = workspace(repo, task.baseline, profile);
       try {
         if (live) {
-          const run = await runClaude({ id, root: job.root, profile, model, prompt: task.prompt, budget,
+          const run = await runClaude({ id, root: job.root, profile, model, prompt: task.prompt,
             timeoutMs: task.timeoutMs, image: agentImage!, signal: cancellation.signal });
           ({ metrics: measured, models: modelsObserved, outcome: agentOutcome, exitCode, durationMs: wallMs } = run);
         } else {
@@ -139,7 +132,7 @@ async function main() {
       promptSha256: task.promptHash, baseline: task.baseline, evaluatorRevision, runnerVersion,
       agent: args.agent === 'claude-code' ? args.agent : 'mock', agentVersion, modelRequested: model, modelsObserved,
       settingsSha256, docsCondition: 'none', seed: args.seed, order, repetition, startedAt,
-      finishedAt: new Date().toISOString(), timeoutMs: task.timeoutMs, budgetUsd: budget,
+      finishedAt: new Date().toISOString(), timeoutMs: task.timeoutMs,
       platform: [platform(), arch(), release(), process.version].join(' '),
       evaluationImage: evaluatorImage ?? null, agentImage: agentImage ?? null,
       synthetic: !live, evidence: live ? 'community-submitted' : 'synthetic'

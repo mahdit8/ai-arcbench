@@ -4,7 +4,7 @@ AI ArcBench measures coding-agent task performance across software architectures
 
 ## Run design
 
-A run starts from a pinned baseline with one target backend and the same prompt within each task version. The default docs condition exposes the code and the helper files it needs. Each attempt uses a fresh agent session, isolated data and an independent evaluator. Record model, CLI version, tools, prompt hash, image IDs, task, seed, order, budget and environment. Run the schedule sequentially and keep timeouts, API failures, budget stops and cancellations.
+A run starts from a pinned baseline with one target backend and the same prompt within each task version. The default docs condition exposes the code and the helper files it needs. Each attempt uses a fresh agent session, isolated data and an independent evaluator. Record model, CLI version, tools, prompt hash, image IDs, task, seed, order and environment. Run the schedule sequentially and keep timeouts, API failures and cancellations.
 
 Success requires the selected model with a completed run, accepted scope, passing task acceptance, passing baseline regressions and passing implemented dependency checks. A passing patch is evidence about the specified behavior. Scope and dependency checks cover documented boundaries and cannot establish all aspects of code quality.
 
@@ -12,7 +12,7 @@ Success requires the selected model with a completed run, accepted scope, passin
 
 Track wall time independently. Record provider-reported API time, uncached input tokens, output tokens, cache reads, cache writes and USD estimates when available. Unknown values are null. Do not substitute zero or treat cost estimates as invoices. Preserve reported cache counts and disclose preexisting cache, any concurrency and interruptions.
 
-Report attempts and success rate before time or cost. For each matched configuration give observed counts, medians and quartiles for all attempts and separately for successful attempts. Timeouts are censored at the run cap. Keep their counts visible. Use paired blocks by task and repetition for controlled comparisons. Avoid treating failures as cheaper successful solutions.
+Compare token consumption across architectures within each task and exact model. Total tokens sum uncached input, output, cache reads and cache writes. A total stays unknown when any of its components is unreported. Report attempts and success rates alongside the token counts. For each matched configuration give observed counts, medians and quartiles for all attempts and separately for successful attempts. Timeouts are censored at the run cap. Keep their counts visible. Use paired blocks by task and repetition for controlled comparisons. Avoid treating failures as cheaper successful solutions.
 
 ## Evidence and interpretation
 

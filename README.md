@@ -36,4 +36,4 @@ See [benchmark runtime](benchmark/README.md) for the execution limits and live-m
 No eligible runs have been accepted yet.
 <!-- ARCBENCH_RESULTS_END -->
 
-See [the generated results](results/leaderboard.md), [contribution guide](CONTRIBUTING.md) and [methodology](METHODOLOGY.md).
+Compare token consumption across architectures for the same task and model. See [the generated results](results/leaderboard.md), [contribution guide](CONTRIBUTING.md) and [methodology](METHODOLOGY.md).

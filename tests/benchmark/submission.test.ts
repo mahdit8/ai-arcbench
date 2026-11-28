@@ -25,7 +25,7 @@ function manifest(synthetic: boolean): Omit<Manifest, 'artifactHashes'> {
     modelsObserved: synthetic ? [] : ['claude-example'],
     settingsSha256: '2'.repeat(64), docsCondition: 'none', seed: 'fixture',
     order: 1, repetition: 1, startedAt: '2026-01-01T00:00:00.000Z', finishedAt: '2026-01-01T00:00:01.000Z',
-    budgetUsd: synthetic ? 0 : 0.2, timeoutMs: task.timeoutMs, platform: 'darwin arm64 25.0.0 v22.23.5',
+    timeoutMs: task.timeoutMs, platform: 'darwin arm64 25.0.0 v22.23.5',
     evaluationImage: synthetic ? null : 'sha256:' + '3'.repeat(64), agentImage: synthetic ? null : 'sha256:' + '4'.repeat(64),
     synthetic, evidence: synthetic ? 'synthetic' : 'community-submitted'
   };
@@ -34,7 +34,8 @@ function manifest(synthetic: boolean): Omit<Manifest, 'artifactHashes'> {
 function metrics(synthetic: boolean): Metrics {
   return {
     agentOutcome: 'completed', agentExitCode: 0, success: true, wallMs: 50, apiMs: null,
-    inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null,
+    inputTokens: synthetic ? null : 370, outputTokens: synthetic ? null : 50,
+    cacheReadTokens: synthetic ? null : 100, cacheWriteTokens: synthetic ? null : 20,
     costUsd: synthetic ? null : 0.01, turns: null, toolCalls: null,
     contextPeakTokens: null, retries: null, humanInterventions: 0, filesChanged: 1, unknownReason: null
   };
@@ -49,6 +50,8 @@ test('submission validator checks artifacts, digests, scope and patch applicatio
   const path = writeArtifacts(directory, manifest(true), metrics(true), tests, patch);
   const files = readArtifacts(path);
   const validated = validateArtifacts(repo, files);
+  equal(validated.manifest.budgetUsd, undefined);
+  equal(validateArtifacts(repo, { ...files, 'manifest.json': JSON.stringify({ ...validated.manifest, budgetUsd: 0 }) }).manifest.budgetUsd, 0);
   equal(await verifyPatch(repo, validated), null);
 
   const extra = { ...files, 'metrics.json': '{' };
@@ -75,7 +78,7 @@ test('reports exclude synthetic data, preserve failed attempts and are stable', 
   const actual = validateArtifacts(repo, readArtifacts(writeArtifacts(join(directory, 'live'), manifest(false), metrics(false), tests, patch)));
   const failed = {
     ...actual, manifest: { ...actual.manifest, runId: '413f2a95-e110-4cea-95c5-9a2bfe9696d6' },
-    metrics: { ...actual.metrics, agentOutcome: 'timeout' as const, success: false, costUsd: null, wallMs: 100 }
+    metrics: { ...actual.metrics, agentOutcome: 'timeout' as const, success: false, costUsd: null, cacheWriteTokens: null, wallMs: 100 }
   };
   const rows = aggregate([fixture, actual, failed]);
   equal(rows.length, 1);
@@ -85,6 +88,10 @@ test('reports exclude synthetic data, preserve failed attempts and are stable', 
   equal(row.timeouts, 1);
   deepEqual(row.wallMs, { n: 2, median: 75, q1: 62.5, q3: 87.5 });
   equal(row.costUsd.n, 1);
+  equal(row.totalTokens.n, 1);
+  equal(row.totalTokens.median, 540);
+  equal(row.successfulTotalTokens.median, 540);
+  equal(row.inputTokens.n, 2);
   deepEqual(aggregate([failed, actual, fixture]), rows);
   writeFileSync(join(directory, 'README.md'), '# Test\n<!-- ARCBENCH_RESULTS_START -->\n<!-- ARCBENCH_RESULTS_END -->\n');
   generate(directory, rows);

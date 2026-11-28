@@ -26,7 +26,6 @@
     "startedAt",
     "finishedAt",
     "timeoutMs",
-    "budgetUsd",
     "platform",
     "evaluationImage",
     "agentImage",

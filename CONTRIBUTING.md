@@ -4,7 +4,7 @@ Run `npm ci`, `npm run check` and `npm test` before opening a pull request. Foll
 
 ## Benchmark runs
 
-Run a frozen design with the model and budget approved for your environment. Keep all attempts, including failures. From the root:
+Run a frozen design with an exact model approved for your environment. Keep all attempts, including failures. From the root:
 
 ```sh
 npm run submissions -- --run .runs/<run-id>

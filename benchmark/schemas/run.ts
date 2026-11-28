@@ -24,7 +24,7 @@ export type Manifest = {
   startedAt: string;
   finishedAt: string;
   timeoutMs: number;
-  budgetUsd: number;
+  budgetUsd?: number;
   platform: string;
   evaluationImage: string | null;
   agentImage: string | null;

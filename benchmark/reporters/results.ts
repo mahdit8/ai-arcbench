@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Run } from '../validators/artifacts.ts';
 import { repositoryRoot } from '../validators/artifacts.ts';
 import { localRuns } from '../validators/submissions.ts';
+import { totalTokens } from './tokens.ts';
 
 export function distribution(values: (number | null)[]) {
   const sorted = values.filter((value): value is number => value !== null).sort((a, b) => a - b);
@@ -50,6 +51,12 @@ export function aggregate(runs: Run[]) {
       timeouts: metrics.filter(metric => metric.agentOutcome === 'timeout').length,
       cancellations: metrics.filter(metric => metric.agentOutcome === 'canceled').length,
       budgetExhaustions: metrics.filter(metric => metric.agentOutcome === 'budget_exhausted').length,
+      totalTokens: distribution(metrics.map(totalTokens)),
+      successfulTotalTokens: distribution(successes.map(totalTokens)),
+      inputTokens: distribution(metrics.map(metric => metric.inputTokens)),
+      outputTokens: distribution(metrics.map(metric => metric.outputTokens)),
+      cacheReadTokens: distribution(metrics.map(metric => metric.cacheReadTokens)),
+      cacheWriteTokens: distribution(metrics.map(metric => metric.cacheWriteTokens)),
       wallMs: distribution(metrics.map(metric => metric.wallMs)),
       costUsd: distribution(metrics.map(metric => metric.costUsd)),
       successfulWallMs: distribution(successes.map(metric => metric.wallMs)),
@@ -62,12 +69,12 @@ type Summary = ReturnType<typeof aggregate>[number];
 
 export function resultsMarkdown(rows: Summary[]) {
   if (!rows.length) return 'No eligible runs have been accepted yet.';
-  const header = '| Task | Architecture | Model | Runs | Passed | Failed | Timed out | Median successful wall time (ms) | Median successful cost (USD) |\n' +
+  const header = '| Task | Architecture | Model | Runs | Passed | Failed | Timed out | Median tokens per attempt | Median tokens per success |\n' +
     '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |';
   return header + '\n' + rows.map(row => {
     const model = /^[a-zA-Z0-9.][a-zA-Z0-9_.-]*$/.test(row.model) ? row.model : '`' + row.model + '`';
     return '| ' + [row.task + ' ' + row.taskVersion, row.architecture, model, row.attempts, row.successes, row.failures,
-      row.timeouts, row.successfulWallMs.median ?? '—', row.successfulCostUsd.median ?? '—'].join(' | ') + ' |';
+      row.timeouts, row.totalTokens.median ?? '—', row.successfulTotalTokens.median ?? '—'].join(' | ') + ' |';
   }).join('\n');
 }
 
@@ -76,7 +83,8 @@ function resultsCsv(rows: Summary[]) {
     'runnerVersion', 'agent', 'agentVersion', 'model', 'settingsSha256', 'docsCondition', 'platform', 'agentImage',
     'evaluationImage', 'evidence', 'attempts', 'successes', 'failures', 'withoutExactModelEvidence', 'successRate',
     'timeouts', 'cancellations', 'budgetExhaustions'] as const;
-  const measures = ['wallMs', 'costUsd', 'successfulWallMs', 'successfulCostUsd'] as const;
+  const measures = ['totalTokens', 'successfulTotalTokens', 'inputTokens', 'outputTokens', 'cacheReadTokens',
+    'cacheWriteTokens', 'wallMs', 'costUsd', 'successfulWallMs', 'successfulCostUsd'] as const;
   const stats = ['n', 'median', 'q1', 'q3'] as const;
   function csv(value: string | number | null) {
     let text = value === null ? '' : String(value);
