@@ -5,7 +5,7 @@ import AjvModule from 'ajv';
 import { artifactNames, summaryText, telemetryText } from '../runner/artifacts.ts';
 import { loadTask, sha256 } from '../runner/task.ts';
 import { allowedPath, git, workspace } from '../runner/workspace.ts';
-import { isolationFor, type Manifest, type Metrics, type TestResults } from '../schemas/run.ts';
+import { checksPassed, evaluationOutcome, isolationFor, type Manifest, type Metrics, type TestResults } from '../schemas/run.ts';
 import { evaluate } from '../runner/evaluator.ts';
 
 const Ajv = AjvModule.default;
@@ -30,6 +30,7 @@ function assert(condition: unknown, message: string): asserts condition {
 export function restrictedText(value: string, file: string) {
   assert(Buffer.byteLength(value, 'utf8') <= maxArtifactBytes && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value),
     file + ' is too large or not supported text.');
+  assert(!credentialPattern.test(value), file + ' appears to contain a credential.');
 }
 
 function json(text: string, filename: string): unknown {
@@ -65,6 +66,26 @@ export function validateArtifacts(repo: string, raw: ArtifactSource) {
   const task = loadTask(repo, manifest.task);
   assert(manifest.baseline === task.baseline && manifest.taskVersion === task.version &&
     manifest.promptSha256 === task.promptHash && manifest.timeoutMs === task.timeoutMs, 'Task metadata does not match the frozen baseline.');
+  if (manifest.batchId) {
+    assert(manifest.taskTitle === task.title && manifest.isolationMode && 'contributor' in manifest &&
+      manifest.cpuCount !== undefined && manifest.memoryMiB !== undefined && manifest.framework === 'node-http' &&
+      'provider' in manifest && manifest.observedModelReason === (manifest.modelsObserved.length ? null : manifest.synthetic ? 'synthetic' : 'unreported') &&
+      'linesAdded' in metrics && 'linesRemoved' in metrics && 'costCurrency' in metrics, 'Run is missing required batch metadata.');
+    const outcome = evaluationOutcome(metrics.agentOutcome, metrics.success);
+    assert(tests.overall === outcome.overall && tests.failureReason === outcome.failureReason, 'Overall test outcome is inconsistent.');
+    assert(metrics.costUsd === null ? metrics.costSource === null && metrics.costCurrency === null :
+      metrics.costSource === 'agent-estimate' && metrics.costCurrency === 'USD', 'Cost metadata is inconsistent.');
+    if (!['skipped', 'error'].includes(tests.acceptance) || !['skipped', 'error'].includes(tests.baseline)) {
+      assert(tests.evidence, 'Evaluated run is missing test evidence.');
+    }
+    for (const check of ['acceptance', 'baseline', 'architecture'] as const) {
+      const e = tests.evidence?.[check];
+      if (!e) continue;
+      if (tests[check] === 'passed') assert(e.exitCode === 0 && e.failed === 0 && (e.passed ?? 0) > 0, 'Passing check evidence is inconsistent.');
+      if (tests[check] === 'failed') assert(e.exitCode !== 0 && (e.failed ?? 0) > 0, 'Failing check evidence is inconsistent.');
+      if (e.tests !== null && e.passed !== null && e.failed !== null) assert(e.tests >= e.passed + e.failed, 'Test counts are inconsistent.');
+    }
+  }
   const start = Date.parse(manifest.startedAt);
   const finish = Date.parse(manifest.finishedAt);
   assert(Number.isFinite(start) && Number.isFinite(finish) && finish >= start &&
@@ -79,7 +100,7 @@ export function validateArtifacts(repo: string, raw: ArtifactSource) {
   }
 
   const exactModel = !isLive || (manifest.modelsObserved.length === 1 && manifest.modelsObserved[0] === manifest.modelRequested);
-  const passed = metrics.agentOutcome === 'completed' && exactModel && Object.values(tests).every(result => result === 'passed');
+  const passed = metrics.agentOutcome === 'completed' && exactModel && checksPassed(tests);
   assert(metrics.success === passed, 'Success conflicts with the recorded results.');
   const patch = raw['changes.patch'];
   assert(tests.scope === 'passed' || !patch, 'Only scope-clean attempts can include a patch.');
@@ -93,7 +114,7 @@ export function validateArtifacts(repo: string, raw: ArtifactSource) {
   return { manifest, metrics, tests, patch };
 }
 
-export type Run = ReturnType<typeof validateArtifacts>;
+export type Run = ReturnType<typeof validateArtifacts> & { submissionPath?: string };
 
 export function readArtifacts(directory: string): ArtifactSource {
   const actual = readdirSync(directory);
@@ -110,9 +131,10 @@ export function readArtifacts(directory: string): ArtifactSource {
 
 export async function verifyPatch(repo: string, run: Run, evaluatorImage?: string) {
   const { manifest, metrics, tests, patch } = run;
-  if (!patch && !evaluatorImage) {
-    assert(tests.scope !== 'passed' || metrics.filesChanged === 0, 'Changed file count is inconsistent.');
-    return null;
+  if (!patch) {
+    assert(tests.scope !== 'passed' || (metrics.filesChanged === 0 &&
+      (!manifest.batchId || (metrics.linesAdded === 0 && metrics.linesRemoved === 0))), 'Changed file count is inconsistent.');
+    if (!evaluatorImage) return null;
   }
 
   const job = workspace(repo, manifest.baseline, manifest.architecture);
@@ -134,6 +156,8 @@ export async function verifyPatch(repo: string, run: Run, evaluatorImage?: strin
       apply(['--whitespace=nowarn']);
       const captured = job.capture();
       assert(captured.allowed && captured.paths.length === metrics.filesChanged, 'Applied patch conflicts with the recorded file count or scope.');
+      if (manifest.batchId) assert(captured.linesAdded === metrics.linesAdded && captured.linesRemoved === metrics.linesRemoved,
+        'Applied patch conflicts with the recorded line counts.');
     }
 
     if (!evaluatorImage || tests.scope !== 'passed') return null;

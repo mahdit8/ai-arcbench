@@ -47,6 +47,14 @@ Final framework verification passed `npm run check` and all 22 local tests, incl
 
 NOR-25 adds versioned schemas, strict artifact and Git-blob validation, scope-limited patch application and a read-only submission CI workflow. NOR-26 adds deterministic aggregated JSON, CSV, Markdown and README reporting. The checked-in results are empty because only synthetic runs exist. The complete 19-test local suite passed, along with local validation of three real offline-run artifact bundles and both workflow YAML files. Hosted Actions and container patch re-evaluation are available as optional deployment checks. Local workspace mode does not change how untrusted patches are handled.
 
+### Benchmark PR protocol (NOR-28)
+
+The runner creates one batch index, full report and PR title/body from the scheduled attempts. Run artifacts include test counts, file and line counts, isolation limits, explicit missing metrics and the captured patch. Batch preparation validates run references and manifest hashes, preserves unsuccessful attempts and creates one reviewable PR payload. Large PR bodies link the full attempt table. Accepted results have deterministic aggregate and per-run indexes.
+
+The local suite passed 23 tests. The repeated two-architecture fixture produced four attempts with two reference successes, two baseline failures and unavailable model metrics. The six-architecture matrix produced 18 expected feature rejections. All 22 artifacts and their reports validated. A temporary Git fixture verified preparation and validation against a prospective PR's Git blobs, including reference, digest, scope and synthetic-data rejections. Both public indexes remained empty.
+
+Live provider behavior, hosted GitHub and the optional container execution path were outside this offline verification. Manual sessions are separate from the automatic submission path.
+
 ## M5 — Future owner-led experiments
 
 NOR-27 has a frozen 54-attempt schedule, related-work notes, a separate documentation experiment design and a pilot analyzer. The local rehearsal recorded all 54 expected task rejections with passing regression, architecture and scope checks. The analyzer verified the full schedule, 18 task/profile cells, and five matched comparisons. The final local suite passed all 21 tests.

@@ -10,7 +10,7 @@ export function loadTask(root: string, id: string) {
   const directory = join(root, 'tasks', id);
   const text = readFileSync(join(directory, 'task.json'), 'utf8');
   const task = JSON.parse(text);
-  if (task.id !== id || task.status !== 'frozen' || !/^\d+\.\d+\.\d+$/.test(task.version) ||
+  if (task.id !== id || typeof task.title !== 'string' || task.title.length > 100 || task.status !== 'frozen' || !/^\d+\.\d+\.\d+$/.test(task.version) ||
       !/^[0-9a-f]{40}$/.test(task.baselineCommit) || !Number.isInteger(task.timeoutSeconds) ||
       task.timeoutSeconds < 1 || task.timeoutSeconds > 1800 ||
       JSON.stringify(task.allowedChanges) !== '["architectures/{target}/**/*.ts"]' ||
@@ -20,7 +20,7 @@ export function loadTask(root: string, id: string) {
 
   const prompt = readFileSync(join(directory, 'prompt.md'), 'utf8');
   return {
-    id: id as TaskId, version: task.version as string, baseline: task.baselineCommit as string,
+    id: id as TaskId, title: task.title as string, version: task.version as string, baseline: task.baselineCommit as string,
     timeoutMs: task.timeoutSeconds * 1000 as number, prompt, promptHash: sha256(prompt)
   };
 }

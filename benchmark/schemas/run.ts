@@ -6,6 +6,14 @@ export type IsolationMode = 'local-workspace' | 'container';
 export type Manifest = {
   schemaVersion: 1;
   runId: string;
+  batchId?: string;
+  contributor?: string | null;
+  taskTitle?: string;
+  provider?: string | null;
+  observedModelReason?: 'synthetic' | 'unreported' | null;
+  framework?: 'node-http';
+  cpuCount?: number;
+  memoryMiB?: number;
   architecture: string;
   language: 'typescript';
   task: TaskId;
@@ -57,7 +65,30 @@ export type Metrics = {
   retries: number | null;
   humanInterventions: number;
   filesChanged: number;
+  linesAdded?: number | null;
+  linesRemoved?: number | null;
+  requestCount?: number | null;
+  costSource?: 'agent-estimate' | null;
+  costCurrency?: 'USD' | null;
+  pricingDate?: string | null;
   unknownReason: string | null;
 };
 
-export type TestResults = Evaluation & { scope: 'passed' | 'failed' | 'skipped' };
+export type SuiteEvidence = { tests: number | null; passed: number | null; failed: number | null; exitCode: number | null };
+export type TestResults = Evaluation & {
+  scope: 'passed' | 'failed' | 'skipped';
+  evidence?: Record<keyof Evaluation, SuiteEvidence>;
+  overall?: 'passed' | 'failed' | 'interrupted' | 'error';
+  failureReason?: Metrics['agentOutcome'] | 'checks-or-model' | null;
+};
+
+export function checksPassed(tests: TestResults) {
+  return [tests.acceptance, tests.baseline, tests.architecture, tests.scope].every(status => status === 'passed');
+}
+
+export function evaluationOutcome(agentOutcome: Metrics['agentOutcome'], success: boolean) {
+  if (success) return { overall: 'passed', failureReason: null } as const;
+  if (agentOutcome === 'completed') return { overall: 'failed', failureReason: 'checks-or-model' } as const;
+  if (agentOutcome === 'canceled' || agentOutcome === 'timeout') return { overall: 'interrupted', failureReason: agentOutcome } as const;
+  return { overall: 'error', failureReason: agentOutcome } as const;
+}

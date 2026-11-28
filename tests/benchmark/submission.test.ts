@@ -1,4 +1,5 @@
-import { deepEqual, equal, rejects, throws } from 'node:assert/strict';
+import { deepEqual, equal, match, rejects, throws } from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,10 +7,15 @@ import { test } from 'node:test';
 import { artifactNames, writeArtifacts } from '../../benchmark/runner/artifacts.ts';
 import { git } from '../../benchmark/runner/workspace.ts';
 import { loadTask, sha256 } from '../../benchmark/runner/task.ts';
-import type { Manifest, Metrics, TestResults } from '../../benchmark/schemas/run.ts';
+import { evaluationOutcome, type Manifest, type Metrics, type TestResults } from '../../benchmark/schemas/run.ts';
 import { readArtifacts, repositoryRoot, validateArtifacts, verifyPatch } from '../../benchmark/validators/artifacts.ts';
-import { runsFromRef } from '../../benchmark/validators/submissions.ts';
+import { localBatch, localRuns, prepareBatch, runsFromRef } from '../../benchmark/validators/submissions.ts';
 import { aggregate, generate } from '../../benchmark/reporters/results.ts';
+import { schedule } from '../../benchmark/runner/schedule.ts';
+import { type Batch } from '../../benchmark/schemas/batch.ts';
+import { batchReport, githubPrBody } from '../../benchmark/batches/report.ts';
+import { batchFiles, writeBatch } from '../../benchmark/batches/files.ts';
+import { readBatch, validateBatch } from '../../benchmark/batches/validate.ts';
 
 const repo = repositoryRoot;
 const task = loadTask(repo, 'T001');
@@ -64,6 +70,8 @@ test('submission validator checks artifacts, digests, scope and patch applicatio
 
   const extra = { ...files, 'metrics.json': '{' };
   throws(() => validateArtifacts(repo, extra), /valid JSON/);
+  const sensitive = { ...files, 'changes.patch': 'sk-' + 'x'.repeat(32) };
+  throws(() => validateArtifacts(repo, sensitive), /credential/);
   const stale = { ...files, 'summary.md': 'Unverified summary' };
   throws(() => validateArtifacts(repo, stale), /digest/);
 
@@ -135,4 +143,99 @@ test('proposed Git submissions are read as blobs and cannot modify tracked files
   runGit('switch', '-q', 'main');
   throws(() => runsFromRef(directory, baseline, changed), /must be additions/);
   equal(readFileSync(join(directory, 'marker.txt'), 'utf8'), 'trusted\n');
+});
+
+test('a complete batch prepares a single validated PR with every outcome and missing metric', t => {
+  const scratch = mkdtempSync(join(tmpdir(), 'arcbench-batch-pr-'));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const trusted = join(scratch, 'repo');
+  mkdirSync(trusted);
+  cpSync(join(repo, 'tasks'), join(trusted, 'tasks'), { recursive: true });
+  writeFileSync(join(trusted, 'README.md'), '# Fixture\n<!-- ARCBENCH_RESULTS_START -->\n<!-- ARCBENCH_RESULTS_END -->\n');
+  const runGit = (...args: string[]) => git(trusted, args);
+  const commit = (name: string) => {
+    runGit('add', '--all');
+    runGit('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', name);
+    return runGit('rev-parse', 'HEAD').trim();
+  };
+  runGit('init', '-qb', 'main');
+  const base = commit('trusted');
+  runGit('switch', '-qc', 'proposal');
+
+  const batch: Batch = {
+    schemaVersion: 1, batchId: randomUUID(), contributor: null, startedAt: manifest(false).startedAt,
+    agent: 'claude-code', model: manifest(false).modelRequested, isolationMode: 'local-workspace',
+    synthetic: false, mockReference: false, architectures: ['simple-monolith', 'layered'], tasks: ['T001'],
+    repeat: 2, seed: 'fixture', attempts: []
+  };
+  const output = join(scratch, 'offline-fixtures');
+  const design = schedule([{ id: 'T001' }], batch.architectures, batch.repeat, batch.seed);
+  const records = design.map(run => {
+    const passed = run.profile === 'simple-monolith';
+    const measured = { ...metrics(false), inputTokens: passed ? 400 : null, costUsd: null,
+      success: passed, filesChanged: 0, linesAdded: 0, linesRemoved: 0, requestCount: null,
+      costSource: null, costCurrency: null, pricingDate: null,
+      unknownReason: 'Absent from agent telemetry or unavailable for this outcome.' } as const;
+    const success = { tests: 1, passed: 1, failed: 0, exitCode: 0 };
+    const check = { ...tests, ...evaluationOutcome(measured.agentOutcome, passed), acceptance: passed ? 'passed' : 'failed',
+      evidence: { acceptance: passed ? success : { tests: 1, passed: 0, failed: 1, exitCode: 1 },
+        architecture: success, baseline: success } } as const;
+    const directory = writeArtifacts(output, {
+      ...manifest(false), runId: randomUUID(), order: run.order, batchId: batch.batchId, contributor: null,
+      taskTitle: task.title, framework: 'node-http', provider: 'fixture-provider', observedModelReason: null, repetition: run.repetition, architecture: run.profile, cpuCount: 4, memoryMiB: 1024
+    }, measured, check, '');
+    const files = readArtifacts(directory);
+    const record = validateArtifacts(trusted, files);
+    batch.attempts.push({ order: run.order, runId: record.manifest.runId,
+      manifestSha256: sha256(files['manifest.json']), missingReason: null });
+    return record;
+  });
+
+  const batchPath = join(output, '.batches', batch.batchId);
+  writeBatch(trusted, batchPath, batch, records);
+  const input = localBatch(trusted, batchPath);
+  const evidence = input.runs.map(({ run, rawManifest }) => ({ run, rawManifest }));
+  const longDesign = { ...batch, repeat: 20,
+    attempts: schedule([{ id: 'T001' }], batch.architectures, 20, batch.seed).map(({ order }) =>
+      ({ order, runId: null, manifestSha256: null, missingReason: 'batch-interrupted' as const })) };
+  const preview = batchReport(trusted, longDesign, []);
+  match(preview.body, /full batch report/);
+  equal((preview.summary.match(/batch-interrupted/g) ?? []).length, 40);
+  equal((preview.body.match(/batch-interrupted/g) ?? []).length, 12);
+  const original = readBatch(batchPath);
+  const changed = JSON.parse(original['manifest.json']);
+  changed.attempts[0].manifestSha256 = '0'.repeat(64);
+  throws(() => validateBatch(trusted, { ...original, 'manifest.json': JSON.stringify(changed) }, evidence), /digest/);
+  throws(() => validateBatch(trusted, original, evidence.slice(1)), /reference/);
+  const duplicate = JSON.parse(original['manifest.json']);
+  duplicate.attempts[1].runId = duplicate.attempts[0].runId;
+  throws(() => validateBatch(trusted, { ...original, 'manifest.json': JSON.stringify(duplicate) }, evidence), /duplicate/);
+  const partial = { ...batch, attempts: batch.attempts.map((attempt, index) => index === 3
+    ? { ...attempt, runId: null, manifestSha256: null, missingReason: 'batch-interrupted' as const } : attempt) };
+  equal(validateBatch(trusted, batchFiles(trusted, partial, records.slice(0, 3)), evidence.slice(0, 3)).attempts[3].missingReason,
+    'batch-interrupted');
+  throws(() => prepareBatch(trusted, { ...input, batch: { ...batch, synthetic: true } }, 'fixture-user'), /Only recorded real/);
+
+  const path = prepareBatch(trusted, input, 'fixture-user');
+  const files = readBatch(join(trusted, path));
+  match(files['pr-title.txt'], /\[Benchmark\] T001/);
+  match(files['pr-body.md'], /evaluation failed/);
+  const linkedBody = githubPrBody(files['pr-body.md'], path, 'fixture-owner/fixture-repo', base);
+  match(linkedBody, /https:\/\/github\.com\/fixture-owner\/fixture-repo\/blob\//);
+  match(files['pr-body.md'], /N\/A/);
+  for (const run of records) {
+    equal(files['pr-body.md'].includes(run.manifest.runId + '/summary.md'), true);
+    equal(files['pr-body.md'].includes(run.manifest.runId + '/changes.patch'), true);
+  }
+  const accepted = localRuns(trusted);
+  equal(accepted.length, 4);
+  generate(trusted, aggregate(accepted), accepted);
+  const index = JSON.parse(readFileSync(join(trusted, 'results/runs.json'), 'utf8'));
+  equal(index.runs.length, 4);
+  equal(index.runs.every((row: { summary: string }) => row.summary.startsWith('../submissions/')), true);
+  rmSync(join(trusted, 'results'), { recursive: true });
+  runGit('restore', 'README.md');
+  const head = commit('complete proposal');
+  runGit('switch', '-q', 'main');
+  equal(runsFromRef(trusted, base, head).length, 4);
 });

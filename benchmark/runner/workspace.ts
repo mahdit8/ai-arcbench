@@ -60,9 +60,22 @@ export function workspace(sourceRepo: string, baseline: string, profile: string)
         localGit(['add', '-f', '--all', '--', '.']);
         const paths = localGit(['diff', '--cached', '--name-only', '--no-renames', '-z', first]).split('\0').filter(Boolean);
         const allowed = paths.every(path => allowedPath(path, profile));
-        if (!allowed) return { paths, allowed, patch: '' };
+        if (!allowed) return { paths, allowed, patch: '', linesAdded: null, linesRemoved: null };
         const patch = localGit(['diff', '--cached', '--binary', '--no-renames', '--no-ext-diff', '--no-textconv', first]);
-        return { paths, allowed, patch };
+        let linesAdded = 0;
+        let linesRemoved = 0;
+        if (patch) {
+          const counts = localGit(['diff', '--cached', '--numstat', '--no-renames', '-z', first]).split('\0').filter(Boolean);
+          for (const row of counts) {
+            const [added, removed] = row.split('\t');
+            linesAdded += Number(added);
+            linesRemoved += Number(removed);
+          }
+        }
+        if (!Number.isFinite(linesAdded) || !Number.isFinite(linesRemoved)) {
+          return { paths, allowed: false, patch: '', linesAdded: null, linesRemoved: null };
+        }
+        return { paths, allowed, patch, linesAdded, linesRemoved };
       },
       close() { rmSync(directory, { recursive: true, force: true }); }
     };

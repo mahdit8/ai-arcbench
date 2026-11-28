@@ -192,6 +192,65 @@
         "Absent from agent telemetry or unavailable for this outcome.",
         "Offline fixture made no model calls."
       ]
+    },
+    "linesAdded": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "linesRemoved": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "requestCount": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "costSource": {
+      "enum": [
+        "agent-estimate",
+        null
+      ]
+    },
+    "costCurrency": {
+      "enum": [
+        "USD",
+        null
+      ]
+    },
+    "pricingDate": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }

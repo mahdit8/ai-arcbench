@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { platform, release, arch } from 'node:os';
+import { join, resolve } from 'node:path';
+import { platform, release, arch, availableParallelism, totalmem } from 'node:os';
 import { parseArgs } from 'node:util';
 import { adapters } from './adapters.ts';
 import { emptyMeasurements, modelIdentifier } from './agent.ts';
 import { profiles } from '../../tooling/profiles.ts';
 import { taskIds } from '../../tests/acceptance/suite.ts';
-import type { Manifest, Metrics, TestResults } from '../schemas/run.ts';
+import { checksPassed, evaluationOutcome, type Manifest, type Metrics, type TestResults } from '../schemas/run.ts';
+import type { Batch } from '../schemas/batch.ts';
+import type { Run } from '../validators/artifacts.ts';
+import { writeBatch } from '../batches/files.ts';
 import { writeArtifacts } from './artifacts.ts';
 import { requireImage } from './docker.ts';
 import { evaluate, skipped } from './evaluator.ts';
@@ -15,7 +18,7 @@ import { loadTask, sha256 } from './task.ts';
 import { git, workspace } from './workspace.ts';
 import { schedule } from './schedule.ts';
 
-const runnerVersion = '0.3.0';
+const runnerVersion = '0.4.0';
 const repo = resolve('.');
 
 const options = {
@@ -25,7 +28,7 @@ const options = {
   output: { type: 'string', default: '.runs' }, live: { type: 'boolean', default: false },
   isolation: { type: 'string', default: 'local-workspace' }, 'list-agents': { type: 'boolean' },
   'agent-image': { type: 'string' }, 'evaluator-image': { type: 'string' },
-  'mock-reference': { type: 'boolean', default: false }
+  'contributor': { type: 'string' }, 'mock-reference': { type: 'boolean', default: false }
 } as const;
 
 async function main() {
@@ -49,17 +52,25 @@ async function main() {
     throw new Error('Supply a short seed and a repeat count between 1 and 20.');
   }
 
-  const tasks = (args.task === 'all' ? taskIds : [args.task]).map(id => loadTask(repo, id));
-  const architectures = profiles.filter(({ id }) => args.architecture === 'all' || args.architecture === id);
-  if (!architectures.length) throw new Error('Unknown architecture.');
-  if (args['mock-reference'] && (live || args.architecture !== 'simple-monolith')) {
-    throw new Error('The offline reference fixture applies only to the mock monolith.');
+  const taskSelection = args.task === 'all' ? [...taskIds] : args.task.split(',');
+  const architectures = args.architecture === 'all' ? profiles.map(({ id }) => id) : args.architecture.split(',');
+  if (!taskSelection.length || new Set(taskSelection).size !== taskSelection.length ||
+      !architectures.length || new Set(architectures).size !== architectures.length ||
+      !architectures.every(id => profiles.some(profile => profile.id === id))) {
+    throw new Error('Select unique task IDs and architecture slugs.');
+  }
+  const tasks = taskSelection.map(id => loadTask(repo, id));
+  if (args['mock-reference'] && (live || !architectures.includes('simple-monolith'))) {
+    throw new Error('The reference fixture requires selecting the simple monolith in mock mode.');
+  }
+  if (args.contributor && !/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/.test(args.contributor)) {
+    throw new Error('Use a lowercase GitHub handle for --contributor.');
   }
   const model = args.model ?? (live ? '' : 'offline-fixture');
   if (!/^[a-zA-Z0-9_.-]{1,100}$/.test(model)) throw new Error('Supply a model identifier.');
   const agentImage = live ? args['agent-image'] : undefined;
   const evaluatorImage = live ? args['evaluator-image'] : undefined;
-  const design = schedule(tasks, architectures.map(({ id }) => id), repeat, args.seed);
+  const design = schedule(tasks, architectures, repeat, args.seed);
 
   if (live && git(repo, ['status', '--porcelain']).trim()) throw new Error('Commit local evaluator changes before a live run.');
   if (isolationMode === 'container') {
@@ -72,14 +83,24 @@ async function main() {
   const agentVersion = session?.version ?? runnerVersion;
   const evaluatorRevision = git(repo, ['rev-parse', 'HEAD']).trim();
   const settingsSha256 = sha256(JSON.stringify(session
-    ? { ...session.settings, agentVersion, isolationMode, agentImage, evaluatorImage }
+    ? { ...session.settings, agentVersion, provider: session.provider, isolationMode, agentImage, evaluatorImage }
     : { mockReference: args['mock-reference'] }));
+  const batch: Batch = {
+    schemaVersion: 1, batchId: randomUUID(), contributor: null, startedAt: new Date().toISOString(),
+    agent: args.agent, model, isolationMode, synthetic: !live, mockReference: Boolean(args['mock-reference']),
+    architectures, tasks: tasks.map(task => task.id), repeat, seed: args.seed, attempts: []
+  };
+  const runRecords: Run[] = [];
+  const outputRoot = resolve(args.output);
   const cancellation = new AbortController();
   const cancel = () => cancellation.abort();
   process.once('SIGINT', cancel);
   process.once('SIGTERM', cancel);
   for (const { task, profile, repetition, order } of design) {
-    if (cancellation.signal.aborted) break;
+    if (cancellation.signal.aborted) {
+      batch.attempts.push({ order, runId: null, manifestSha256: null, missingReason: 'batch-interrupted' });
+      continue;
+    }
     const id = randomUUID();
     const startedAt = new Date().toISOString();
     let patch = '';
@@ -89,6 +110,8 @@ async function main() {
     let exitCode: number | null = null;
     let wallMs = 0;
     let filesChanged = 0;
+    let linesAdded: number | null = null;
+    let linesRemoved: number | null = null;
     let tests: TestResults = { ...skipped(), scope: 'skipped' };
 
     try {
@@ -100,7 +123,7 @@ async function main() {
           ({ metrics: measured, models: modelsObserved, outcome: agentOutcome, exitCode, durationMs: wallMs } = run);
         } else {
           const start = performance.now();
-          if (args['mock-reference']) {
+          if (args['mock-reference'] && profile === 'simple-monolith') {
             const fixture = readFileSync(resolve('tests/fixtures/reference-monolith.patch'), 'utf8');
             git(job.root, ['apply', '--whitespace=nowarn', '-'], fixture);
           }
@@ -113,6 +136,7 @@ async function main() {
         try {
           const changes = job.capture();
           filesChanged = changes.paths.length;
+          ({ linesAdded, linesRemoved } = changes);
           patch = changes.patch;
           tests.scope = changes.allowed ? 'passed' : 'failed';
         } catch {
@@ -130,13 +154,18 @@ async function main() {
 
     const exactModel = !live || (modelsObserved.length === 1 && modelsObserved[0] === model);
     const metrics: Metrics = {
-      ...measured, agentOutcome, agentExitCode: exitCode, wallMs, filesChanged,
-      success: agentOutcome === 'completed' && exactModel && Object.values(tests).every(result => result === 'passed'),
+      ...measured, agentOutcome, agentExitCode: exitCode, wallMs, filesChanged, linesAdded, linesRemoved,
+      requestCount: null, costSource: measured.costUsd === null ? null : 'agent-estimate',
+      costCurrency: measured.costUsd === null ? null : 'USD', pricingDate: null,
+      success: agentOutcome === 'completed' && exactModel && checksPassed(tests),
       contextPeakTokens: null, retries: null, humanInterventions: cancellation.signal.aborted ? 1 : 0,
       unknownReason: live ? 'Absent from agent telemetry or unavailable for this outcome.' : 'Offline fixture made no model calls.'
     };
+    Object.assign(tests, evaluationOutcome(metrics.agentOutcome, metrics.success));
     const manifest: Omit<Manifest, 'artifactHashes'> = {
-      schemaVersion: 1, runId: id, architecture: profile, language: 'typescript', task: task.id, taskVersion: task.version,
+      schemaVersion: 1, runId: id, batchId: batch.batchId, contributor: args.contributor ?? null, taskTitle: task.title, framework: 'node-http', provider: session?.provider ?? null,
+      observedModelReason: modelsObserved.length ? null : live ? 'unreported' : 'synthetic',
+      cpuCount: availableParallelism(), memoryMiB: Math.round(totalmem() / 1_048_576), architecture: profile, language: 'typescript', task: task.id, taskVersion: task.version,
       promptSha256: task.promptHash, baseline: task.baseline, evaluatorRevision, runnerVersion,
       agent: args.agent, agentVersion, modelRequested: model, modelsObserved,
       settingsSha256, docsCondition: 'none', seed: args.seed, order, repetition, startedAt,
@@ -145,9 +174,15 @@ async function main() {
       isolationMode, evaluationImage: evaluatorImage ?? null, agentImage: agentImage ?? null,
       synthetic: !live, evidence: live ? 'community-submitted' : 'synthetic'
     };
-    const run = writeArtifacts(resolve(args.output), manifest, metrics, tests, patch);
+    const run = writeArtifacts(outputRoot, manifest, metrics, tests, patch);
+    const rawManifest = readFileSync(join(run, 'manifest.json'), 'utf8');
+    batch.attempts.push({ order, runId: id, manifestSha256: sha256(rawManifest), missingReason: null });
+    runRecords.push({ manifest: JSON.parse(rawManifest), metrics, tests, patch });
     console.log(task.id + ' ' + profile + ' ' + agentOutcome + ' ' + (metrics.success ? 'passed' : 'did not pass') + ' ' + run);
   }
+  const batchPath = join(outputRoot, '.batches', batch.batchId);
+  writeBatch(repo, batchPath, batch, runRecords);
+  console.log('Batch ' + batchPath);
   if (cancellation.signal.aborted) process.exitCode = 130;
 }
 

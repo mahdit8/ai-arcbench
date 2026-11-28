@@ -39,6 +39,10 @@ export function claudeCode(executable = 'claude'): AgentAdapter {
 
       return {
         version,
+        provider: image ? 'anthropic' : process.env.CLAUDE_CODE_USE_BEDROCK === '1' ? 'aws-bedrock'
+          : process.env.CLAUDE_CODE_USE_VERTEX === '1' ? 'google-vertex'
+          : process.env.CLAUDE_CODE_USE_FOUNDRY === '1' ? 'azure-foundry'
+          : process.env.ANTHROPIC_BASE_URL ? 'configured-gateway' : 'anthropic',
         settings: {
           mode: image ? 'bare' : 'safe-mode', permissionMode: 'acceptEdits',
           tools: toolset.split(','), sessionPersistence: false

@@ -24,7 +24,7 @@ Use `--task all` for the full set. Keep the model, CLI version, task version, en
 
 ## Validate and share results
 
-Use the run ID printed for each attempt. The contributor guide covers validation, artifact preparation and opening a PR. [Contribution guide](../../CONTRIBUTING.md)
+Use the printed batch directory to validate all its attempts together. The contributor guide covers artifact preparation, generated PR text and GitHub submission. [Contribution guide](../../CONTRIBUTING.md)
 
 ## Optional container profile
 

@@ -22,6 +22,7 @@ export type AgentJob = {
 
 export type AgentSession = {
   version: string;
+  provider?: string;
   settings: object;
   run(job: AgentJob): Promise<{
     metrics: AgentMeasurements;

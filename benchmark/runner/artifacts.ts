@@ -12,12 +12,25 @@ export function summaryText(manifest: Omit<Manifest, 'artifactHashes'>, metrics:
     : manifest.isolationMode === 'local-workspace'
       ? ['Isolation local-workspace. Directory separation does not restrict the agent’s host OS access.']
       : [];
+  const report = manifest.batchId ? [
+    'Feature ' + manifest.taskTitle + '. Scope is the selected backend’s TypeScript. Acceptance details are in the frozen task.',
+    'Agent ' + manifest.agent + '/' + manifest.agentVersion + '. Requested model `' + manifest.modelRequested +
+      '`. Observed model ' + (manifest.modelsObserved.join(', ') || 'N/A') + '.',
+    'Batch `' + manifest.batchId + '`. Repeat ' + manifest.repetition + '. Order ' + manifest.order + '. Seed `' + manifest.seed +
+      '`. Baseline `' + manifest.baseline + '`. See the batch report for exact reproduction commands.',
+    '', '| Input | Output | Cache read | Cache write | Wall ms |',
+    '| ---: | ---: | ---: | ---: | ---: |',
+    '| ' + [metrics.inputTokens, metrics.outputTokens, metrics.cacheReadTokens, metrics.cacheWriteTokens, metrics.wallMs]
+      .map(value => value ?? 'N/A').join(' | ') + ' |', '',
+    '[Patch](changes.patch) · [Test evidence](test-results.json) · [Run metadata](manifest.json)',
+    metrics.unknownReason ?? ''
+  ] : [];
   return [
     '# Benchmark run ' + manifest.runId, '',
     'Task ' + manifest.task + ' (' + manifest.taskVersion + ') on ' + manifest.architecture + '.',
     'Agent outcome ' + metrics.agentOutcome + '. Evaluation ' + (metrics.success ? 'passed' : 'did not pass') + '.',
     'Acceptance ' + tests.acceptance + ', baseline ' + tests.baseline + ', architecture ' + tests.architecture + ', scope ' + tests.scope + '.',
-    ...isolation, 'Evidence ' + manifest.evidence + '.', ''
+    ...report, ...isolation, 'Evidence ' + manifest.evidence + '.', ''
   ].join('\n');
 }
 

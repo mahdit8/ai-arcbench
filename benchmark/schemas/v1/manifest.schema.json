@@ -218,6 +218,56 @@
         "local-workspace",
         "container"
       ]
+    },
+    "batchId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "contributor": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "taskTitle": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "cpuCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "memoryMiB": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "provider": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,40}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "observedModelReason": {
+      "enum": [
+        null,
+        "synthetic",
+        "unreported"
+      ]
+    },
+    "framework": {
+      "const": "node-http"
     }
   }
 }

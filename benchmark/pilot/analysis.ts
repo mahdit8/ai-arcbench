@@ -7,7 +7,7 @@ import { readArtifacts, validateArtifacts, type Run } from '../validators/artifa
 import { pilot, pilotSchedule } from './design.ts';
 
 export function readPilotRuns(repo: string, path: string) {
-  return readdirSync(path, { withFileTypes: true }).map(entry => {
+  return readdirSync(path, { withFileTypes: true }).filter(entry => entry.name !== '.batches' || !entry.isDirectory()).map(entry => {
     if (!entry.isDirectory()) throw new Error('Pilot input must contain run directories only.');
     const run = validateArtifacts(repo, readArtifacts(join(path, entry.name)));
     if (entry.name !== run.manifest.runId) throw new Error('Run directory does not match its manifest.');
@@ -25,7 +25,7 @@ export function analyzePilot(runs: Run[], offline: boolean) {
     const m = run.manifest;
     return JSON.stringify([
       m.agent, m.agentVersion, m.modelRequested, m.baseline, m.evaluatorRevision, m.runnerVersion, m.docsCondition,
-      m.language, m.settingsSha256, m.platform, isolationFor(m), m.agentImage, m.evaluationImage, m.timeoutMs, m.budgetUsd
+      m.language, m.settingsSha256, m.platform, m.provider, isolationFor(m), m.agentImage, m.evaluationImage, m.timeoutMs, m.budgetUsd
     ]);
   };
   const expected = new Map(pilotSchedule.map(attempt =>

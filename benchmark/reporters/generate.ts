@@ -1,4 +1,7 @@
-import { generate } from './results.ts';
+import { aggregate, generate } from './results.ts';
 import { repositoryRoot } from '../validators/artifacts.ts';
 
-generate(repositoryRoot);
+import { localRuns } from '../validators/submissions.ts';
+
+const runs = localRuns(repositoryRoot);
+generate(repositoryRoot, aggregate(runs), runs);

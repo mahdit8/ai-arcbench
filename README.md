@@ -36,4 +36,4 @@ Use `npm run benchmark -- --list-agents` to see adapters. The [Claude Code guide
 No eligible runs have been accepted yet.
 <!-- ARCBENCH_RESULTS_END -->
 
-Compare token consumption across architectures for the same task and model. See [the generated results](results/leaderboard.md), [contribution guide](CONTRIBUTING.md) and [methodology](METHODOLOGY.md).
+Compare token consumption across architectures for the same task and model. See [the generated results](results/leaderboard.md), [accepted attempts](results/runs.md), [participant instructions](docs/BENCHMARK_PARTICIPANT.md), [contribution guide](CONTRIBUTING.md) and [methodology](METHODOLOGY.md).

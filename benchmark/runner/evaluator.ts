@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { dockerRun, mount } from './docker.ts';
 import { execute } from './process.ts';
+import type { SuiteEvidence } from '../schemas/run.ts';
 import type { TaskId } from '../../tests/acceptance/suite.ts';
 
 export const testPaths = {
@@ -20,6 +21,7 @@ export function skipped(): Evaluation {
 
 export async function evaluate(repo: string, target: string, profile: string, task: TaskId, runId: string, image?: string) {
   const result = skipped();
+  const evidence = {} as Record<Suite, SuiteEvidence>;
   const trusted = image ? mkdtempSync(join(tmpdir(), 'arcbench-trusted-')) : repo;
   try {
     if (image) {
@@ -49,10 +51,15 @@ export async function evaluate(repo: string, target: string, profile: string, ta
           cwd: repo, timeoutMs: 30000,
           env: { PATH: process.env.PATH, ARCBENCH_TEST_ROOT: target, ARCBENCH_TEST_PROFILE: profile, ARCBENCH_TEST_TASK: task }
         });
-      result[key] = invocation.error || !/^# tests [1-9]/m.test(invocation.stdout)
-        ? 'error' : invocation.code === 0 ? 'passed' : 'failed';
+      const count = (kind: string) => {
+        const match = new RegExp('^# ' + kind + ' (\\d+)$', 'm').exec(invocation.stdout);
+        return match ? Number(match[1]) : null;
+      };
+      const tests = count('tests');
+      result[key] = invocation.error || !tests ? 'error' : invocation.code === 0 ? 'passed' : 'failed';
+      evidence[key] = { tests, passed: count('pass'), failed: count('fail'), exitCode: invocation.code };
     }
-    return result;
+    return { ...result, evidence };
   } finally {
     if (image) rmSync(trusted, { recursive: true, force: true });
   }

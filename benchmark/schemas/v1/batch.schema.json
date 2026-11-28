@@ -1,0 +1,154 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "batchId",
+    "contributor",
+    "startedAt",
+    "agent",
+    "isolationMode",
+    "synthetic",
+    "seed",
+    "model",
+    "mockReference",
+    "architectures",
+    "tasks",
+    "repeat",
+    "attempts"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "batchId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "contributor": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "startedAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "agent": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,40}$"
+    },
+    "isolationMode": {
+      "enum": [
+        "local-workspace",
+        "container"
+      ]
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "seed": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,100}$"
+    },
+    "model": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$"
+    },
+    "mockReference": {
+      "type": "boolean"
+    },
+    "architectures": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "simple-monolith",
+          "layered",
+          "clean",
+          "hexagonal",
+          "vertical-slice",
+          "modular-monolith"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 6,
+      "uniqueItems": true
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "T001",
+          "T007",
+          "T015"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 3,
+      "uniqueItems": true
+    },
+    "repeat": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20
+    },
+    "attempts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order",
+          "runId",
+          "manifestSha256",
+          "missingReason"
+        ],
+        "properties": {
+          "order": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 360
+          },
+          "runId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "manifestSha256": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missingReason": {
+            "enum": [
+              null,
+              "batch-interrupted"
+            ]
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 360,
+      "uniqueItems": true
+    }
+  }
+}

@@ -2,7 +2,6 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Run } from '../validators/artifacts.ts';
 import { repositoryRoot } from '../validators/artifacts.ts';
-import { localRuns } from '../validators/submissions.ts';
 import { isolationFor } from '../schemas/run.ts';
 import { totalTokens } from './tokens.ts';
 
@@ -24,14 +23,14 @@ function stratum({ manifest: m }: Run) {
     language: m.language, baseline: m.baseline, evaluatorRevision: m.evaluatorRevision, runnerVersion: m.runnerVersion,
     agent: m.agent, agentVersion: m.agentVersion, model: m.modelRequested,
     settingsSha256: m.settingsSha256, docsCondition: m.docsCondition,
-    platform: m.platform, isolationMode: isolationFor(m), agentImage: m.agentImage, evaluationImage: m.evaluationImage
+    platform: m.platform, provider: m.provider ?? null, isolationMode: isolationFor(m), agentImage: m.agentImage, evaluationImage: m.evaluationImage
   };
 }
 
-export function aggregate(runs: Run[]) {
+export function aggregate(runs: Run[], includeSynthetic = false) {
   const groups = new Map<string, Run[]>();
   for (const run of runs) {
-    if (run.manifest.synthetic) continue;
+    if (run.manifest.synthetic && !includeSynthetic) continue;
     const key = JSON.stringify(stratum(run));
     const matching = groups.get(key) ?? [];
     matching.push(run);
@@ -46,7 +45,7 @@ export function aggregate(runs: Run[]) {
       manifest.modelsObserved[0] !== manifest.modelRequested).length;
     const attempts = group.length;
     return {
-      ...stratum(group[0]), evidence: 'community-submitted',
+      ...stratum(group[0]), evidence: group[0].manifest.evidence,
       attempts, successes: successes.length, failures: failures.length,
       withoutExactModelEvidence: observedMismatch, successRate: successes.length / attempts,
       timeouts: metrics.filter(metric => metric.agentOutcome === 'timeout').length,
@@ -81,7 +80,7 @@ export function resultsMarkdown(rows: Summary[]) {
 
 function resultsCsv(rows: Summary[]) {
   const fields = ['task', 'taskVersion', 'architecture', 'language', 'baseline', 'promptSha256', 'evaluatorRevision',
-    'runnerVersion', 'agent', 'agentVersion', 'model', 'settingsSha256', 'docsCondition', 'platform', 'isolationMode', 'agentImage',
+    'runnerVersion', 'agent', 'agentVersion', 'model', 'settingsSha256', 'docsCondition', 'platform', 'provider', 'isolationMode', 'agentImage',
     'evaluationImage', 'evidence', 'attempts', 'successes', 'failures', 'withoutExactModelEvidence', 'successRate',
     'timeouts', 'cancellations', 'budgetExhaustions'] as const;
   const measures = ['totalTokens', 'successfulTotalTokens', 'inputTokens', 'outputTokens', 'cacheReadTokens',
@@ -99,7 +98,7 @@ function resultsCsv(rows: Summary[]) {
   ].join('\n') + '\n';
 }
 
-export function generate(repo: string, rows = aggregate(localRuns(repo))) {
+export function generate(repo: string, rows: ReturnType<typeof aggregate>, acceptedRuns: Run[] = []) {
   const results = join(repo, 'results');
   mkdirSync(results, { recursive: true });
   const markdown = resultsMarkdown(rows);
@@ -108,6 +107,20 @@ export function generate(repo: string, rows = aggregate(localRuns(repo))) {
   writeFileSync(join(results, 'leaderboard.md'),
     '# AI ArcBench results\n\n' + markdown + '\n\nEach row describes one matched configuration. ' +
     'See results.json for the full configuration, sample sizes and quartiles. Submitted telemetry is self-reported.\n');
+  const details = acceptedRuns.filter(run => !run.manifest.synthetic).sort((a, b) =>
+    a.manifest.runId.localeCompare(b.manifest.runId)).map(({ manifest: m, metrics, tests, submissionPath }) => ({
+    runId: m.runId, batchId: m.batchId ?? null, ...stratum({ manifest: m, metrics, tests, patch: '' }),
+    observedModels: m.modelsObserved, outcome: metrics.agentOutcome, success: metrics.success, totalTokens: totalTokens(metrics),
+    wallMs: metrics.wallMs, checks: { acceptance: tests.acceptance, baseline: tests.baseline, architecture: tests.architecture, scope: tests.scope },
+    summary: submissionPath ? '../' + submissionPath + '/summary.md' : null
+  }));
+  writeFileSync(join(results, 'runs.json'), JSON.stringify({ schemaVersion: 1, runs: details }, null, 2) + '\n');
+  const rowsMd = details.map(row => '| ' + [row.summary ? '[' + row.runId + '](' + row.summary + ')' : row.runId,
+    row.task, row.architecture, row.agent + '/' + row.agentVersion, row.model, row.totalTokens ?? 'N/A', row.wallMs,
+    row.success ? 'passed' : row.outcome === 'completed' ? 'evaluation failed' : row.outcome].join(' | ') + ' |');
+  writeFileSync(join(results, 'runs.md'), '# Accepted attempts\n\n' + (rowsMd.length
+    ? ['| Run | Task | Architecture | Agent/version | Model | Tokens | Wall ms | Outcome |',
+      '| --- | --- | --- | --- | --- | ---: | ---: | --- |', ...rowsMd].join('\n') : 'No eligible runs have been accepted yet.') + '\n');
   const path = join(repo, 'README.md');
   const readme = readFileSync(path, 'utf8');
   const start = '<!-- ARCBENCH_RESULTS_START -->';

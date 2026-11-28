@@ -4,21 +4,40 @@ Run `npm ci`, `npm run check` and `npm test` before opening a pull request. Foll
 
 ## Benchmark runs
 
-Follow the [Claude Code participant guide](agents/claude-code/README.md) to choose your model and run against one profile or all six. For example, a single task with three repetitions over all six profiles produces 18 attempt folders. Keep failed attempts from the same design.
+Use the [participant guide](docs/BENCHMARK_PARTICIPANT.md) to run an experiment and retain the printed batch directory. One benchmark PR covers one batch, including failures and unattempted slots. Large PR bodies preview the first attempts and link to the complete batch report. A single attempt can form a batch.
 
-Prepare a batch from the output directory you chose. Replace `YOUR_GITHUB_HANDLE` with your lowercase GitHub handle.
+Replace the example values below. Start from a fork for pushes.
 
 ```sh
 git switch -c submit/my-t001-comparison
-for run in .runs/my-t001-comparison/*; do
-  npm run submissions -- --run "$run" --prepare YOUR_GITHUB_HANDLE || break
-done
+local_batch=.runs/t001-comparison/.batches/BATCH_ID
+npm run submissions -- --batch "$local_batch"
+npm run submissions -- --batch "$local_batch" --prepare YOUR_GITHUB_HANDLE
 git status --short
 ```
 
-To validate an individual attempt without preparing it, run `npm run submissions -- --run .runs/<run-id>`. The validator checks metadata, hashes, patch scope and applicability. The manifest records whether the participant used a local workspace or containers.
+The command prints the prepared batch path. Review the batch report and every generated run under `submissions/`. Inspect patches for private data, credentials and human assistance. Stage the complete batch and its run directories. Keep other changes out of the PR. For a checkout with a clean submissions tree before preparation:
 
-Review the generated files under `submissions/<year>/<handle>/<run-id>/` for private data and credentials. Stage the complete run directories, commit them, push the branch to your fork, and open a dedicated GitHub pull request to the project. The GitHub web interface or `gh pr create --fill` can open the PR. Include up to 20 complete runs per PR and split larger designs across PRs. Accepted run directories are immutable. Synthetic runs are for verification and are excluded from submissions.
+```sh
+git add -- submissions/
+git commit -m "Add T001 benchmark batch"
+git push -u origin submit/my-t001-comparison
+```
+
+On GitHub, open a PR from your fork's branch to the project's main branch. For a body with links pinned to your fork's committed revision:
+
+```sh
+prepared_batch=submissions/UTC_YEAR/YOUR_GITHUB_HANDLE/batches/BATCH_ID
+npm run --silent submissions -- --pr-body "$prepared_batch"   --head-repo YOUR_GITHUB_HANDLE/YOUR_FORK_NAME --head-sha "$(git rev-parse HEAD)" > .runs/pr-body.md
+```
+
+Copy `pr-title.txt` from the prepared batch and paste `.runs/pr-body.md` into GitHub, or use the optional GitHub CLI:
+
+```sh
+gh pr create --title "$(cat "$prepared_batch/pr-title.txt")" --body-file .runs/pr-body.md
+```
+
+Review the selected base and head before submitting. Accepted runs and batch records are immutable. Synthetic runs stay out of PRs and public results. To inspect one attempt without staging it, use `npm run submissions -- --run RUN_DIRECTORY`.
 
 The CI job reads strings and Git blobs from the proposed revision while running code from the base revision. It verifies hashes, schema, path scope and patch applicability. With the repository's `ARCBENCH_EVALUATOR_IMAGE` variable set to a trusted Node digest, the same job reruns the patch evaluator in isolated containers. Test reproduction corroborates behavior. The provider telemetry remains self-reported.
 
@@ -28,4 +47,4 @@ Use a separate PR for a new architecture, task or adapter. An architecture must 
 
 ## Generated results
 
-Run `npm run results` to regenerate JSON, CSV, Markdown and the README summary from the current submissions. Actions produces a report artifact for changes on main. Incorporate tracked report updates in a maintainer PR. Protect the main branch and require review from the configured code owner after the repository is set up.
+Run `npm run results` to regenerate aggregate JSON, CSV, Markdown, the detailed per-run index and the README summary from the current submissions. Actions produces a report artifact for changes on main. Incorporate tracked report updates in a maintainer PR. Protect the main branch and require review from the configured code owner after the repository is set up.
