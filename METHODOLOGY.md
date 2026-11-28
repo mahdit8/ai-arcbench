@@ -19,3 +19,5 @@ Report attempts and success rate before time or cost. For each matched configura
 Community submissions supply artifacts and self-reported telemetry. Hash and schema validation protect reproducibility within a submission. An isolated rerun can independently validate patch behavior. Independently reproduced telemetry requires a fresh controlled run. The reporting tool excludes synthetic fixtures and keeps community summaries separate from the controlled pilot analysis.
 
 Architectural profiles differ beyond their file organization, including size and stylistic implementation choices. One application, three tasks and few repetitions cannot establish a universal ranking. A separate experiment should hold code fixed and vary only documentation.
+
+See the [controlled pilot protocol](docs/PILOT_PROTOCOL.md) for the frozen schedule, analysis rules and offline rehearsal.

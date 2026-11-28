@@ -50,3 +50,9 @@ The 16 local tests passed. The offline matrix correctly rejected the unchanged b
 ## M4 — Contributions and results
 
 NOR-25 adds versioned schemas, strict artifact and Git-blob validation, scope-limited patch application and a read-only submission CI workflow. NOR-26 adds deterministic aggregated JSON, CSV, Markdown and README reporting. The checked-in results are empty because only synthetic runs exist. The complete 19-test local suite passed, along with local validation of three real offline-run artifact bundles and both workflow YAML files. Hosted GitHub Actions and Docker patch re-evaluation still need a deployed preflight.
+
+## M5 — Controlled pilot preparation
+
+NOR-27 has a frozen 54-attempt schedule, related-work notes, a separate documentation experiment design and a pilot analyzer. The local rehearsal recorded all 54 expected task rejections with passing regression, architecture and scope checks. The analyzer verified the full schedule, 18 task/profile cells, and five matched comparisons. The final local suite passed all 21 tests.
+
+Live M5 data collection needs a Docker host preflight and explicit approval of the exact Claude model and USD spend. Hosted GitHub Actions, independently reproduced live data, findings and publication are pending.

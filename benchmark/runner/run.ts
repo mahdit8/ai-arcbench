@@ -13,6 +13,7 @@ import { requireImage } from './docker.ts';
 import { evaluate, skipped } from './evaluator.ts';
 import { loadTask, sha256 } from './task.ts';
 import { git, workspace } from './workspace.ts';
+import { schedule } from './schedule.ts';
 
 const runnerVersion = '0.1.0';
 const repo = resolve('.');
@@ -48,10 +49,7 @@ async function main() {
   const agentImage = live ? args['agent-image'] : undefined;
   const evaluatorImage = live ? args['evaluator-image'] : undefined;
   const budget = live ? Number(args['budget-usd']) : 0;
-  const design = tasks.flatMap(task => architectures.flatMap(({ id: profile }) =>
-    Array.from({ length: repeat }, (_, index) => ({ task, profile, repetition: index + 1 }))
-  )).map(run => ({ ...run, rank: sha256(JSON.stringify([args.seed, run.task.id, run.profile, run.repetition])) }))
-    .sort((a, b) => a.rank.localeCompare(b.rank));
+  const design = schedule(tasks, architectures.map(({ id }) => id), repeat, args.seed);
 
   let agentVersion = runnerVersion;
   if (live) {
@@ -79,7 +77,7 @@ async function main() {
   const cancel = () => cancellation.abort();
   process.once('SIGINT', cancel);
   process.once('SIGTERM', cancel);
-  for (const [index, { task, profile, repetition }] of design.entries()) {
+  for (const { task, profile, repetition, order } of design) {
     if (cancellation.signal.aborted) break;
     const id = randomUUID();
     const startedAt = new Date().toISOString();
@@ -140,7 +138,7 @@ async function main() {
       schemaVersion: 1, runId: id, architecture: profile, language: 'typescript', task: task.id, taskVersion: task.version,
       promptSha256: task.promptHash, baseline: task.baseline, evaluatorRevision, runnerVersion,
       agent: args.agent === 'claude-code' ? args.agent : 'mock', agentVersion, modelRequested: model, modelsObserved,
-      settingsSha256, docsCondition: 'none', seed: args.seed, order: index + 1, repetition, startedAt,
+      settingsSha256, docsCondition: 'none', seed: args.seed, order, repetition, startedAt,
       finishedAt: new Date().toISOString(), timeoutMs: task.timeoutMs, budgetUsd: budget,
       platform: [platform(), arch(), release(), process.version].join(' '),
       evaluationImage: evaluatorImage ?? null, agentImage: agentImage ?? null,

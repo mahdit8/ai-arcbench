@@ -4,7 +4,7 @@ import type { Run } from '../validators/artifacts.ts';
 import { repositoryRoot } from '../validators/artifacts.ts';
 import { localRuns } from '../validators/submissions.ts';
 
-function distribution(values: (number | null)[]) {
+export function distribution(values: (number | null)[]) {
   const sorted = values.filter((value): value is number => value !== null).sort((a, b) => a - b);
   function percentile(fraction: number) {
     if (!sorted.length) return null;

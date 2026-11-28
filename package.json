@@ -16,7 +16,8 @@
     "check": "tsc --noEmit",
     "benchmark": "node benchmark/runner/run.ts",
     "submissions": "node benchmark/validators/submissions.ts",
-    "results": "node benchmark/reporters/generate.ts"
+    "results": "node benchmark/reporters/generate.ts",
+    "pilot:analyze": "node benchmark/pilot/analyze.ts"
   },
   "devDependencies": {
     "@types/node": "22.7.5",
