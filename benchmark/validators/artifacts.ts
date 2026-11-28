@@ -5,7 +5,7 @@ import AjvModule from 'ajv';
 import { artifactNames, summaryText, telemetryText } from '../runner/artifacts.ts';
 import { loadTask, sha256 } from '../runner/task.ts';
 import { allowedPath, git, workspace } from '../runner/workspace.ts';
-import type { Manifest, Metrics, TestResults } from '../schemas/run.ts';
+import { isolationFor, type Manifest, type Metrics, type TestResults } from '../schemas/run.ts';
 import { evaluate } from '../runner/evaluator.ts';
 
 const Ajv = AjvModule.default;
@@ -49,6 +49,13 @@ export function validateArtifacts(repo: string, raw: ArtifactSource) {
   assert(checkMetrics(metrics), 'Invalid metrics schema.');
   assert(checkTests(tests), 'Invalid test-results schema.');
 
+  const isLive = manifest.agent !== 'mock';
+  const container = isolationFor(manifest) === 'container';
+  assert(container
+    ? Boolean(manifest.evaluationImage && manifest.agentImage && isLive)
+    : manifest.evaluationImage === null && manifest.agentImage === null,
+  'Image identifiers must match the reported isolation mode.');
+
   for (const name of artifactNames) {
     assert(sha256(raw[name]) === manifest.artifactHashes[name], name + ' does not match its digest.');
   }
@@ -64,13 +71,11 @@ export function validateArtifacts(repo: string, raw: ArtifactSource) {
     new Date(start).toISOString() === manifest.startedAt && new Date(finish).toISOString() === manifest.finishedAt,
   'Invalid run timestamps.');
 
-  const isLive = manifest.agent === 'claude-code';
   if (isLive) {
-    assert(!manifest.synthetic && manifest.evidence === 'community-submitted' &&
-      manifest.evaluationImage && manifest.agentImage, 'Live runs must identify both images.');
+    assert(!manifest.synthetic && manifest.evidence === 'community-submitted', 'Live runs must report community evidence.');
   } else {
     assert(manifest.synthetic && manifest.evidence === 'synthetic' && (manifest.budgetUsd === undefined || manifest.budgetUsd === 0) && !manifest.modelsObserved.length &&
-      manifest.evaluationImage === null && manifest.agentImage === null && metrics.costUsd === null, 'Mock runs must be synthetic.');
+      metrics.costUsd === null, 'Mock runs must be synthetic.');
   }
 
   const exactModel = !isLive || (manifest.modelsObserved.length === 1 && manifest.modelsObserved[0] === manifest.modelRequested);

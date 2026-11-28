@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Run } from '../validators/artifacts.ts';
 import { repositoryRoot } from '../validators/artifacts.ts';
 import { localRuns } from '../validators/submissions.ts';
+import { isolationFor } from '../schemas/run.ts';
 import { totalTokens } from './tokens.ts';
 
 export function distribution(values: (number | null)[]) {
@@ -23,7 +24,7 @@ function stratum({ manifest: m }: Run) {
     language: m.language, baseline: m.baseline, evaluatorRevision: m.evaluatorRevision, runnerVersion: m.runnerVersion,
     agent: m.agent, agentVersion: m.agentVersion, model: m.modelRequested,
     settingsSha256: m.settingsSha256, docsCondition: m.docsCondition,
-    platform: m.platform, agentImage: m.agentImage, evaluationImage: m.evaluationImage
+    platform: m.platform, isolationMode: isolationFor(m), agentImage: m.agentImage, evaluationImage: m.evaluationImage
   };
 }
 
@@ -69,18 +70,18 @@ type Summary = ReturnType<typeof aggregate>[number];
 
 export function resultsMarkdown(rows: Summary[]) {
   if (!rows.length) return 'No eligible runs have been accepted yet.';
-  const header = '| Task | Architecture | Model | Runs | Passed | Failed | Timed out | Median tokens per attempt | Median tokens per success |\n' +
-    '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |';
+  const header = '| Task | Architecture | Model | Isolation | Runs | Passed | Failed | Timed out | Median tokens per attempt | Median tokens per success |\n' +
+    '| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |';
   return header + '\n' + rows.map(row => {
     const model = /^[a-zA-Z0-9.][a-zA-Z0-9_.-]*$/.test(row.model) ? row.model : '`' + row.model + '`';
-    return '| ' + [row.task + ' ' + row.taskVersion, row.architecture, model, row.attempts, row.successes, row.failures,
+    return '| ' + [row.task + ' ' + row.taskVersion, row.architecture, model, row.isolationMode, row.attempts, row.successes, row.failures,
       row.timeouts, row.totalTokens.median ?? '—', row.successfulTotalTokens.median ?? '—'].join(' | ') + ' |';
   }).join('\n');
 }
 
 function resultsCsv(rows: Summary[]) {
   const fields = ['task', 'taskVersion', 'architecture', 'language', 'baseline', 'promptSha256', 'evaluatorRevision',
-    'runnerVersion', 'agent', 'agentVersion', 'model', 'settingsSha256', 'docsCondition', 'platform', 'agentImage',
+    'runnerVersion', 'agent', 'agentVersion', 'model', 'settingsSha256', 'docsCondition', 'platform', 'isolationMode', 'agentImage',
     'evaluationImage', 'evidence', 'attempts', 'successes', 'failures', 'withoutExactModelEvidence', 'successRate',
     'timeouts', 'cancellations', 'budgetExhaustions'] as const;
   const measures = ['totalTokens', 'successfulTotalTokens', 'inputTokens', 'outputTokens', 'cacheReadTokens',

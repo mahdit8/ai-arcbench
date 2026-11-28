@@ -1,8 +1,4 @@
-type ModelUsage = {
-  inputTokens: number | null; outputTokens: number | null; cacheReadTokens: number | null;
-  cacheWriteTokens: number | null; costUsd: number | null; apiMs: number | null;
-  turns: number | null; toolCalls: number | null;
-};
+import { modelIdentifier, type AgentMeasurements } from '../runner/agent.ts';
 
 function value(input: unknown, integer = true): number | null {
   return typeof input === 'number' && Number.isFinite(input) && input >= 0 && (!integer || Number.isSafeInteger(input)) ? input : null;
@@ -23,7 +19,7 @@ export function parseClaude(stream: string) {
     if (event.type === 'result') result = event;
     if (event.type !== 'assistant') continue;
     const message = obj(event.message);
-    if (typeof message.model === 'string' && /^[a-zA-Z0-9._-]{1,100}$/.test(message.model)) observed.add(message.model);
+    if (typeof message.model === 'string' && modelIdentifier.test(message.model)) observed.add(message.model);
     if (!Array.isArray(message.content)) continue;
     for (const block of message.content.map(obj)) {
       if (block.type === 'tool_use' && typeof block.id === 'string') usedTools.add(block.id);
@@ -31,14 +27,14 @@ export function parseClaude(stream: string) {
   }
 
   const usage = obj(result.usage);
-  const metrics: ModelUsage = {
+  const metrics: AgentMeasurements = {
     inputTokens: value(usage.input_tokens), outputTokens: value(usage.output_tokens),
     cacheReadTokens: value(usage.cache_read_input_tokens), cacheWriteTokens: value(usage.cache_creation_input_tokens),
     costUsd: value(result.total_cost_usd, false), apiMs: value(result.duration_api_ms),
     turns: value(result.num_turns), toolCalls: result.type === 'result' ? usedTools.size : null
   };
   const reportedModels = Object.keys(obj(result.modelUsage));
-  const models = [...new Set([...observed, ...reportedModels])].filter(id => /^[a-zA-Z0-9._-]{1,100}$/.test(id)).sort();
+  const models = [...new Set([...observed, ...reportedModels])].filter(id => modelIdentifier.test(id)).sort();
 
   return {
     metrics, models,

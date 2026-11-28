@@ -26,7 +26,7 @@ function manifest(synthetic: boolean): Omit<Manifest, 'artifactHashes'> {
     settingsSha256: '2'.repeat(64), docsCondition: 'none', seed: 'fixture',
     order: 1, repetition: 1, startedAt: '2026-01-01T00:00:00.000Z', finishedAt: '2026-01-01T00:00:01.000Z',
     timeoutMs: task.timeoutMs, platform: 'darwin arm64 25.0.0 v22.23.5',
-    evaluationImage: synthetic ? null : 'sha256:' + '3'.repeat(64), agentImage: synthetic ? null : 'sha256:' + '4'.repeat(64),
+    isolationMode: 'local-workspace', evaluationImage: null, agentImage: null,
     synthetic, evidence: synthetic ? 'synthetic' : 'community-submitted'
   };
 }
@@ -50,9 +50,17 @@ test('submission validator checks artifacts, digests, scope and patch applicatio
   const path = writeArtifacts(directory, manifest(true), metrics(true), tests, patch);
   const files = readArtifacts(path);
   const validated = validateArtifacts(repo, files);
+  equal(files['summary.md'].includes('Isolation local-workspace.'), true);
   equal(validated.manifest.budgetUsd, undefined);
   equal(validateArtifacts(repo, { ...files, 'manifest.json': JSON.stringify({ ...validated.manifest, budgetUsd: 0 }) }).manifest.budgetUsd, 0);
   equal(await verifyPatch(repo, validated), null);
+
+  const invalidIsolation = { ...files, 'manifest.json': JSON.stringify({ ...validated.manifest, isolationMode: 'container' }) };
+  throws(() => validateArtifacts(repo, invalidIsolation), /reported isolation mode/);
+  const images = { evaluationImage: 'sha256:' + '3'.repeat(64), agentImage: 'sha256:' + '4'.repeat(64) };
+  const oldManifest = { ...manifest(false), isolationMode: undefined, ...images };
+  const legacyRun = writeArtifacts(join(directory, 'legacy'), oldManifest, metrics(false), tests, patch);
+  equal(validateArtifacts(repo, readArtifacts(legacyRun)).manifest.isolationMode, undefined);
 
   const extra = { ...files, 'metrics.json': '{' };
   throws(() => validateArtifacts(repo, extra), /valid JSON/);

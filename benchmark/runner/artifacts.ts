@@ -7,12 +7,17 @@ const pretty = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 export const artifactNames = ['metrics.json', 'test-results.json', 'changes.patch', 'summary.md', 'telemetry.jsonl'] as const;
 
 export function summaryText(manifest: Omit<Manifest, 'artifactHashes'>, metrics: Metrics, tests: TestResults) {
+  const isolation = manifest.isolationMode === 'container'
+    ? ['Isolation container. The agent container has provider network access.']
+    : manifest.isolationMode === 'local-workspace'
+      ? ['Isolation local-workspace. Directory separation does not restrict the agent’s host OS access.']
+      : [];
   return [
     '# Benchmark run ' + manifest.runId, '',
     'Task ' + manifest.task + ' (' + manifest.taskVersion + ') on ' + manifest.architecture + '.',
     'Agent outcome ' + metrics.agentOutcome + '. Evaluation ' + (metrics.success ? 'passed' : 'did not pass') + '.',
     'Acceptance ' + tests.acceptance + ', baseline ' + tests.baseline + ', architecture ' + tests.architecture + ', scope ' + tests.scope + '.',
-    'Evidence ' + manifest.evidence + '.', ''
+    ...isolation, 'Evidence ' + manifest.evidence + '.', ''
   ].join('\n');
 }
 

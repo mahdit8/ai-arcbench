@@ -1,18 +1,18 @@
 # AI ArcBench controlled pilot protocol
 
-Version 1. Live data collection is pending. The pilot asks whether coding-agent task success and the token consumption of matched attempts differs across the six SplitBill implementations. It is exploratory.
+Version 1. This is a future owner-led research protocol. Framework verification is offline. The pilot asks whether coding-agent task success and the token consumption of matched attempts differs across the six SplitBill implementations. It is exploratory.
 
 ## Frozen design
 
 Each of T001, T007 and T015 runs independently on Simple Monolith, Layered, Clean, Hexagonal, Vertical Slice and Modular Monolith. Three repetitions per task/profile produce 54 attempts. The task manifests pin the baseline and versions. Use seed `arcbench-pilot-v1`; the runner assigns a deterministic randomized order across all attempts. Simple Monolith is the reference for within-task, within-repetition comparisons. The repetition label is a pairing block, not a shared model random seed.
 
-Use one exact Claude model ID, one CLI version, fixed images and tool permissions, one evaluator revision and platform, no architecture documentation and no human fixes. Preserve all attempts and the original schedule. Record interruptions. If the protocol changes, record the deviation and analyze a separate group. The pilot must report provider failures and missing expected attempts, rather than replacing them informally.
+Use one exact Claude model ID, one CLI version, fixed isolation mode and tool permissions, one evaluator revision and platform, no architecture documentation and no human fixes. Preserve all attempts and the original schedule. Record interruptions. If the protocol changes, record the deviation and analyze a separate group. The pilot must report provider failures and missing expected attempts, rather than replacing them informally.
 
 ## Preflight and authorization
 
 1. Execute the synthetic matrix locally and review the analysis. It should show 54 expected feature rejections with passing baseline, architecture and scope checks.
-2. On the pilot host, use trusted pinned images and verify the Docker evaluator on a known reference patch and untouched baseline. Inspect isolation and provider output, and confirm that the agent version and exact observed model are recorded.
-3. Record the exact model and confirm live-run authorization. Use an approved API key and review the configured schedule before collecting data.
+2. Choose one isolation mode and keep it fixed. For the optional container mode, preflight trusted images on a reference patch and untouched baseline. Review the local workspace limitations if using standard local mode.
+3. Choose and record the exact model and follow the participant authentication instructions for your selected adapter.
 4. Keep pilot artifacts separate from community submissions and protect any privately retained evidence. Report deviations, missing metrics and cancellations. Review publication venue requirements before release.
 
 Offline rehearsal:
@@ -22,7 +22,7 @@ npm run benchmark -- --task all --architecture all --repeat 3 --seed arcbench-pi
 npm run pilot:analyze -- --offline --input .runs/pilot-offline
 ```
 
-For a live-approved environment, use the same design flags and a fresh output directory, adding the authorization and image arguments in [the benchmark runtime guide](../benchmark/README.md). Analyze that output without `--offline`. The analysis rejects mixed configurations, unexpected order, duplicate attempts and synthetic/live mixtures. It reports missing attempts and exits with code 2 for an incomplete design.
+For a live-approved environment, use the same design flags and a fresh output directory, adding the participant arguments in the [Claude Code guide](../agents/claude-code/README.md) or the selected adapter guide. Analyze that output without `--offline`. The analysis rejects mixed configurations, unexpected order, duplicate attempts and synthetic/live mixtures. It reports missing attempts and exits with code 2 for an incomplete design.
 
 ## Analysis and write-up
 

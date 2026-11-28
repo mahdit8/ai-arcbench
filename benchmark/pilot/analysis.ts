@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { isolationFor } from '../schemas/run.ts';
 import { totalTokens } from '../reporters/tokens.ts';
 import { distribution } from '../reporters/results.ts';
 import { readArtifacts, validateArtifacts, type Run } from '../validators/artifacts.ts';
@@ -24,7 +25,7 @@ export function analyzePilot(runs: Run[], offline: boolean) {
     const m = run.manifest;
     return JSON.stringify([
       m.agent, m.agentVersion, m.modelRequested, m.baseline, m.evaluatorRevision, m.runnerVersion, m.docsCondition,
-      m.language, m.settingsSha256, m.platform, m.agentImage, m.evaluationImage, m.timeoutMs, m.budgetUsd
+      m.language, m.settingsSha256, m.platform, isolationFor(m), m.agentImage, m.evaluationImage, m.timeoutMs, m.budgetUsd
     ]);
   };
   const expected = new Map(pilotSchedule.map(attempt =>

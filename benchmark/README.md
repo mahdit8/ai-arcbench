@@ -1,17 +1,27 @@
 # Benchmark runtime
 
-The runner gets each target from the commit pinned by its task. It copies only one backend, the shared API shapes, synthetic fixtures and necessary transport/storage support. A separate Git index captures changes. The evaluator gets a fresh data directory for each suite and checks scope, baseline behavior, architecture boundaries and task acceptance.
+Install the pinned Node version from `.nvmrc`, npm, Git, and a `tar` command. Use a clone with the frozen baseline commit in its history. From the repository root, run `npm ci`. The application, tests, artifact validator and offline runner need no model account.
 
-Execution order is reproducible from the seed. Runs are sequential and fresh. The outputs retain failures. Provider-specific token counts and the client-reported dollar estimate stay separate from wall time. The artifact contains a filtered result record and never stores raw Claude messages, tool inputs or command output.
+## Offline verification
 
-## Claude Code adapter
+```sh
+npm run benchmark -- --list-agents
+npm run benchmark -- --task all --architecture all --repeat 1 --seed local-check
+npm run benchmark -- --task all --architecture simple-monolith --mock-reference
+```
 
-The adapter targets Claude Code 2.1.330. It uses [Claude Code print mode and stream JSON](https://code.claude.com/docs/en/cli-reference). Costs come from the reported estimate and are distinct from billed cost. [Claude token accounting](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) differentiates uncached input from cache reads and writes.
+The default mock leaves the baseline untouched. Baseline, architecture and scope checks should pass, and each feature acceptance check should reject the unchanged candidate. The reference fixture verifies the success path. Both modes produce synthetic artifacts under `.runs/` and use no provider.
 
-The container lane is implemented and requires an end-to-end preflight on a Docker host. Build the agent image from `agents/claude-code/Dockerfile` with an official Node 22.23.5 image pinned by digest. Preload an official Node 22.23.5 evaluator image. Obtain local immutable `sha256:` image IDs with `docker image inspect`. Keep the dependency installation and the evaluator commit fixed across matched runs.
+## Run and evaluate a task
 
-The agent container receives the approved API key, read-only shared input and a writable mount for the single backend directory. It runs with a temporary home and Claude file tools only. The evaluator container has no network interface except loopback and receives no API key. The candidate runs under an unprivileged UID with a read-only source mount. The approved agent container still needs network access to reach the provider. Restrict outbound traffic on the pilot host if the research setting requires endpoint-level enforcement.
+Choose an adapter with `--agent`, the adapter's exact model identifier with `--model`, and one of T001, T007, T015 or `all` with `--task`. Choose one of the profile slugs listed in [architecture profiles](../specification/architecture-profiles.md) or `all` with `--architecture`. Record a seed and use `--repeat` to repeat each selected task/profile. `--output` selects the artifact directory. [Claude Code instructions](../agents/claude-code/README.md) show the opt-in command for a participant.
 
-The operator starts a live run with `--agent claude-code --live --model <dated-id> --agent-image <local-id> --evaluator-image <local-id>` plus design options. Token consumption is the primary measure. The offline fixture uses Node's permission model as a local guardrail for trusted code. Use the container evaluator for generated or contributed patches.
+The runner creates a fresh temporary workspace for each attempt from the task's pinned commit. It copies only the selected backend and its shared contract, fixtures and runtime dependencies. The evaluator and its tests live outside that workspace. A separate Git index captures changes. Execution is sequential and reproducible from the seed. The independent evaluator checks patch scope, baseline behavior, architecture boundaries and task acceptance. Failure and timeout records are retained.
 
-For a credential-free container preflight, validate a reference artifact with `npm run submissions -- --run <reference-run-directory> --evaluator-image <local-node-image-id>`. Repeat on one unchanged baseline artifact to verify that the trusted evaluator reproduces both passing and failing cases.
+## Isolation and telemetry
+
+`local-workspace` is the default for development and participant runs. Directory separation and Node's candidate test permissions limit ordinary file access. They are not a security sandbox. The local agent runs with the participant's OS access. Use local evaluation for your own experiments and trusted fixtures. Review patches before submitting them. To independently rerun an untrusted contribution, use the container evaluator, which has loopback only, a low-privilege candidate process and read-only source. CI uses only trusted base code to validate submitted artifacts.
+
+Token totals add uncached input, output, cache reads and cache writes when all four are reported. Missing metrics remain null. The runner independently measures wall time and stores only filtered metadata and a normalized result record. The manifest records the selected adapter, exact requested and observed model IDs, versions, settings, isolation mode, seed and baseline. Reports keep isolation modes in separate groups.
+
+For an optional container run, follow the adapter's container instructions. To run a credential-free container evaluator preflight, use `npm run submissions -- --run <trusted-reference-run-directory> --evaluator-image <local-node-image-id>` on a mock-reference artifact. Repeat with one unchanged baseline artifact. The local Claude protocol is verified with an offline CLI fixture. Live provider behavior and the optional container path await participant verification.

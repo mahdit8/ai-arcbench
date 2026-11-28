@@ -33,26 +33,22 @@ The 13 local tests cover six black-box contract runs, six static dependency chec
 
 Counts cover TypeScript within each backend directory, excluding shared tooling and tests. The decision-point count uses TypeScript AST nodes for branches, loops, case clauses, catches and conditional expressions. It excludes short-circuit operators and serves as a simple complexity measure.
 
-## Remaining work
-
-M3 starts with NOR-23, freezing versioned challenges and independent acceptance. NOR-24 adds the runner. M4–M5 cover community submissions and the controlled pilot.
-
 ## M3 — Frozen benchmark challenges
 
 NOR-23 freezes T001, T007 and T015 against the verified M2 baseline. A trusted HTTP evaluator checks exact allocation, edit and reversal accounting, duplicate identity and concurrency, rejection behavior and restart persistence. The suite passed all seven acceptance cases against the isolated reference candidate. The baseline suite continued to pass for all six profiles.
 
 ### Runner and adapter
 
-NOR-24 implements the offline runner, fresh scoped workspaces, deterministic scheduling, patch capture, isolated evaluation, failure records and versioned artifacts. The Claude Code adapter targets the locally inspected 2.1.330 CLI and its documented result schema. Docker is unavailable on this machine, so the container lane and live provider call are pending an approved preflight.
+NOR-24 implements fresh target workspaces, deterministic scheduling, patch capture, independent evaluation, failure records, and versioned token artifacts. The participant selects an adapter and model at run time. The model-backed Claude Code adapter defaults to the installed CLI and its existing sign-in. An offline executable fixture verifies the local invocation and parser. Live provider behavior and the optional container lane are unverified.
 
-The 16 local tests passed. The offline matrix correctly rejected the unchanged baseline on all 18 task/profile pairs while all regression and architecture checks passed. Three positive reference runs passed. These 21 runs used no provider.
+Final framework verification passed `npm run check` and all 22 local tests, including the fake CLI and isolation metadata checks. The offline matrix produced the expected 18 acceptance rejections with passing baseline, architecture and scope checks, plus three passing reference attempts. All 21 artifacts validated and the results table stayed empty.
 
 ## M4 — Contributions and results
 
-NOR-25 adds versioned schemas, strict artifact and Git-blob validation, scope-limited patch application and a read-only submission CI workflow. NOR-26 adds deterministic aggregated JSON, CSV, Markdown and README reporting. The checked-in results are empty because only synthetic runs exist. The complete 19-test local suite passed, along with local validation of three real offline-run artifact bundles and both workflow YAML files. Hosted GitHub Actions and Docker patch re-evaluation still need a deployed preflight.
+NOR-25 adds versioned schemas, strict artifact and Git-blob validation, scope-limited patch application and a read-only submission CI workflow. NOR-26 adds deterministic aggregated JSON, CSV, Markdown and README reporting. The checked-in results are empty because only synthetic runs exist. The complete 19-test local suite passed, along with local validation of three real offline-run artifact bundles and both workflow YAML files. Hosted Actions and container patch re-evaluation are available as optional deployment checks. Local workspace mode does not change how untrusted patches are handled.
 
-## M5 — Controlled pilot preparation
+## M5 — Future owner-led experiments
 
 NOR-27 has a frozen 54-attempt schedule, related-work notes, a separate documentation experiment design and a pilot analyzer. The local rehearsal recorded all 54 expected task rejections with passing regression, architecture and scope checks. The analyzer verified the full schedule, 18 task/profile cells, and five matched comparisons. The final local suite passed all 21 tests.
 
-Live M5 data collection needs a Docker host preflight and an authorized live run with an exact Claude model. Hosted GitHub Actions, independently reproduced live data, findings and publication are pending.
+The owner will run real experiments later. Implementation verification uses regular software tests and deterministic offline fixtures. The results table is empty until real submissions are accepted.

@@ -21,3 +21,5 @@ Community submissions supply artifacts and self-reported telemetry. Hash and sch
 Architectural profiles differ beyond their file organization, including size and stylistic implementation choices. One application, three tasks and few repetitions cannot establish a universal ranking. A separate experiment should hold code fixed and vary only documentation.
 
 See the [controlled pilot protocol](docs/PILOT_PROTOCOL.md) for the frozen schedule, analysis rules and offline rehearsal.
+
+Local workspace mode records the participant environment and uses temporary directories and separate test runs. It does not establish a security boundary. An optional container mode records its images and provides a different condition. Compare within the same isolation mode. All implementation verification uses regular tests or offline fixtures. Real experiments belong to participants.

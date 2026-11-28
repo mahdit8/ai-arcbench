@@ -1,6 +1,8 @@
 import type { TaskId } from '../../tests/acceptance/suite.ts';
 import type { Evaluation } from '../runner/evaluator.ts';
 
+export type IsolationMode = 'local-workspace' | 'container';
+
 export type Manifest = {
   schemaVersion: 1;
   runId: string;
@@ -12,7 +14,7 @@ export type Manifest = {
   baseline: string;
   evaluatorRevision: string;
   runnerVersion: string;
-  agent: 'mock' | 'claude-code';
+  agent: string;
   agentVersion: string;
   modelRequested: string;
   modelsObserved: string[];
@@ -26,12 +28,17 @@ export type Manifest = {
   timeoutMs: number;
   budgetUsd?: number;
   platform: string;
+  isolationMode?: IsolationMode;
   evaluationImage: string | null;
   agentImage: string | null;
   synthetic: boolean;
   evidence: 'synthetic' | 'community-submitted';
   artifactHashes: Record<'metrics.json' | 'test-results.json' | 'changes.patch' | 'summary.md' | 'telemetry.jsonl', string>;
 };
+
+export function isolationFor(manifest: Pick<Manifest, 'isolationMode' | 'agentImage' | 'evaluationImage'>): IsolationMode {
+  return manifest.isolationMode ?? (manifest.agentImage || manifest.evaluationImage ? 'container' : 'local-workspace');
+}
 
 export type Metrics = {
   agentOutcome: 'completed' | 'agent_error' | 'timeout' | 'output_limit' | 'spawn_error' | 'budget_exhausted' | 'runner_error' | 'canceled';

@@ -1,8 +1,9 @@
 import { deepEqual, equal, match, ok } from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { cliArgs } from '../../agents/claude-code/adapter.ts';
+import { claudeCode, cliArgs } from '../../agents/claude-code/adapter.ts';
 import { parseClaude } from '../../benchmark/collectors/claude.ts';
 import { execute } from '../../benchmark/runner/process.ts';
 import { loadTask } from '../../benchmark/runner/task.ts';
@@ -56,4 +57,39 @@ test('bounded execution records timeouts and cancellation', async () => {
   const canceled = await execute(process.execPath, ['-e', 'setInterval(() => {}, 1000)'],
     { timeoutMs: 5000, signal: AbortSignal.abort() });
   equal(canceled.error, 'canceled');
+});
+
+test('the local adapter uses a fake CLI in a scoped workspace without Docker', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'arcbench-fake-agent-'));
+  const candidate = workspace(resolve('.'), loadTask(resolve('.'), 'T001').baseline, 'layered');
+  t.after(() => {
+    candidate.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const executable = join(directory, 'fixture-cli');
+  writeFileSync(executable, [
+    '#!/usr/bin/env node',
+    'const { existsSync, readFileSync, writeFileSync } = require("node:fs");',
+    'const args = process.argv.slice(2);',
+    'if (args[0] === "--version") { console.log("9.8.7 (Claude Code)"); process.exit(0); }',
+    'if (args[0] === "--help") { console.log("--safe-mode --permission-prompts"); process.exit(0); }',
+    'const model = args[args.indexOf("--model") + 1];',
+    'if (model !== "fixture/family-v2:0" || args.includes("--bare") || !args.includes("--safe-mode") ||',
+    '    !args.includes("--no-session-persistence") || readFileSync(0, "utf8") !== "Fixture prompt" ||',
+    '    !existsSync("architectures/layered/server.ts") || existsSync("architectures/clean") || existsSync("tests")) process.exit(12);',
+    'writeFileSync("architectures/layered/fixture.ts", "export const fixture = true;");',
+    'console.log(JSON.stringify({ type: "assistant", message: { model, content: [{ type: "tool_use", id: "fixture-use" }] } }));',
+    'console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, usage: { input_tokens: 80, output_tokens: 10 } }));',
+    ''
+  ].join('\n'), { mode: 0o755 });
+  const adapter = await claudeCode(executable).prepare();
+  equal(adapter.version, '9.8.7');
+  const result = await adapter.run({ model: 'fixture/family-v2:0', prompt: 'Fixture prompt', root: candidate.root,
+    profile: 'layered', id: 'fixture', timeoutMs: 1000, signal: new AbortController().signal });
+  equal(result.outcome, 'completed');
+  deepEqual(result.models, ['fixture/family-v2:0']);
+  equal(result.metrics.inputTokens, 80);
+  equal(result.metrics.cacheReadTokens, null);
+  equal(result.metrics.toolCalls, 1);
+  deepEqual(candidate.capture().paths, ['architectures/layered/fixture.ts']);
 });

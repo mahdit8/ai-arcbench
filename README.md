@@ -4,7 +4,7 @@ AI ArcBench measures how software architecture affects coding agents. SplitBill 
 
 ## Run locally
 
-Use Node 22.23.5 from `.nvmrc`. From the project root, run:
+Use Node 22.23.5 from `.nvmrc`, npm, Git and `tar`. From the project root, run:
 
 ```sh
 npm ci
@@ -28,7 +28,7 @@ npm run benchmark -- --task all --architecture simple-monolith --mock-reference
 
 The first command runs the unchanged baseline and should fail feature acceptance while passing regression checks. The second verifies the evaluator against a reference patch. Both write synthetic artifacts under `.runs/`. They make no model calls and provide no research evidence.
 
-See [benchmark runtime](benchmark/README.md) for the execution limits and live-mode prerequisites.
+Use `npm run benchmark -- --list-agents` to see adapters. The [Claude Code guide](agents/claude-code/README.md) shows how participants choose their own model and run one or all architectures locally. See [benchmark runtime](benchmark/README.md) for execution, telemetry and isolation, and the [adapter guide](agents/README.md) for adding Codex, Gemini CLI or another agent.
 
 ## Benchmark results
 

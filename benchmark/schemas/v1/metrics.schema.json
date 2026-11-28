@@ -189,6 +189,7 @@
       "enum": [
         null,
         "Absent from the supported Claude output or unavailable for this outcome.",
+        "Absent from agent telemetry or unavailable for this outcome.",
         "Offline fixture made no model calls."
       ]
     }

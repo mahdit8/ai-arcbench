@@ -1,6 +1,10 @@
 # AI ArcBench — canonical project specification v0.1
 
-Status: approved direction; implementation and public repository not yet verified. Project name AI ArcBench; proposed GitHub slug ai-arcbench under personal account mahdit83. Public open-source research intended; license MIT proposed, confirm before publishing. No employer code/data or implied endorsement.
+## Current implementation scope
+
+Prepare the framework and reference application. Verify them with application tests and deterministic offline fixtures. Real experiments and research publication belong to the future owner-led phase. Contributors select their own backend, agent, exact model and authentication at run time. Normal runs use fresh local temporary workspaces. The container profile is optional and untrusted patch execution must stay isolated. The actual leaderboard stays empty until real submissions are accepted.
+
+Status: framework implemented locally. Live research and public release are separate activities. Project name AI ArcBench; proposed GitHub slug ai-arcbench under personal account mahdit83. Public open-source research intended; license MIT proposed, confirm before publishing. No employer code/data or implied endorsement.
 
 ## Research objective
 
@@ -35,12 +39,12 @@ MVP pilot proposed T001/T007/T015, not all 15 required immediately. Freeze promp
 
 Root: AGENTS.md, PROJECT_SPEC.md, README.md, CONTRIBUTING.md, METHODOLOGY.md, LICENSE (confirm license before publishing), package.json, docs/IMPLEMENTATION_STATUS.md.
 apps/web; architectures/{simple-monolith,layered,clean,hexagonal,vertical-slice,modular-monolith}; specification/{openapi.yaml,business-rules.md,architecture-profiles.md}; tasks/T001/{prompt.md,task.json,acceptance.md}; tests/{baseline,acceptance,architecture}; benchmark/{runner,collectors,validators,reporters,schemas}; agents/claude-code (future adapters planned); submissions/<year>/<github-handle>/<run-id>; results/{results.json,results.csv,leaderboard.md}; .github/{workflows,PULL_REQUEST_TEMPLATE.md,CODEOWNERS}.
-Target commands: npm install; npm start; npm test; npm run benchmark -- --agent claude-code --model <exact-model-id> --task T001 --architecture all --repeat 3.
-Root start prints URL, checks readiness, handles shutdown, configurable ports and isolated data. Root tests run contract checks for all implemented backends, architecture and runner tests. Offline fixture/mock smoke benchmark without model credentials, marked synthetic and excluded from real results. No paid calls by default; explicit approval for live runs. No fake integrations or misleading empty scaffolding.
+Target commands: npm install; npm start; npm test; npm run benchmark -- --agent claude-code --live --model <exact-model-id> --task T001 --architecture all --repeat 3.
+Root start prints URL, checks readiness, handles shutdown, configurable ports and isolated data. Root tests run contract checks for all implemented backends, architecture and runner tests. Offline fixture/mock smoke benchmark without model credentials, marked synthetic and excluded from real results. Model-backed runs are opt-in commands for participants. Framework development uses the offline runner. No fake integrations or misleading empty scaffolding.
 
 ## Runner and reproducibility
 
-Adapter interface for invocation, capability discovery, metrics and errors. Verify actual installed Claude Code CLI/SDK supported noninteractive structured output, auth, version and cache semantics; do not invent flags/fields. Measure elapsed time independently, parse provider-reported metrics (not agent self-estimates). Each execution gets fresh isolated workspace containing only target architecture and approved task-visible fixtures, no sibling code, prior patches, maintainer instructions or unrelated credentials. Separate sessions, identical task prompts/permissions, randomized order, record seed/order and caching/concurrency; independent repetitions (3 pilot, more for substantive claims), no cross-run memory where configurable. Record exact model, provider, agent version/settings, prompt hash, docs condition, baseline commit, task/runner version, environment, timestamps, timeout, intervention. Confine filesystem/network as appropriate; disclose isolation limitations, do not label uncontrolled runs controlled. Evaluation and reporting outside agent write access. Capture patch against baseline and independently evaluate. Record all attempts including errors, cancellation, timeout, budget exhaustion; separate human-assisted runs.
+Adapter interface for invocation, capability discovery, metrics and errors. Use the official Claude Code CLI contract for structured output, authentication, version and cache semantics. Verify the runner with offline fixtures and document unverified provider behavior. Measure elapsed time independently, parse provider-reported metrics (not agent self-estimates). Each execution gets fresh isolated workspace containing only target architecture and approved task-visible fixtures, no sibling code, prior patches, maintainer instructions or unrelated credentials. Separate sessions, identical task prompts/permissions, randomized order, record seed/order and caching/concurrency; independent repetitions (3 pilot, more for substantive claims), no cross-run memory where configurable. Record exact model, provider, agent version/settings, prompt hash, docs condition, baseline commit, task/runner version, environment, timestamps, timeout, intervention. Confine filesystem/network as appropriate; disclose isolation limitations, do not label uncontrolled runs controlled. Evaluation and reporting outside agent write access. Record the isolation mode. Local workspaces are organizational isolation, not a security sandbox. Capture the patch against baseline and independently evaluate. Record all attempts including errors, cancellation, timeout, budget exhaustion; separate human-assisted runs.
 
 ## Metrics and analysis
 
@@ -55,7 +59,7 @@ CI validates schema/scope/patch applicability/trusted acceptance+regression+arch
 
 M1: root scaffold, contract/business/profile docs, shared tests; monolith + layered and shared UI, one command launch; verify locally.
 M2: remaining four independent backends, six-way parity, architecture checks and baseline metrics; verify simultaneous start.
-M3: freeze three independent tasks, isolated runner, Claude Code adapter, mock mode, structured artifacts; live calls only with explicit permission.
+M3: freeze three independent tasks and verify the runner, Claude Code adapter and structured artifacts with offline fixtures.
 M4: submission generation/validation, secure CI, deterministic aggregate outputs, contributor docs, empty real leaderboard; negative tests.
-M5: controlled pilot with authorized live runs and credentials, analyze before conclusions; later other agents/languages/documentation track and community expansion; publication on Medium/LinkedIn with GitHub reproducibility, after checking any intended venue's prior-publication rules.
+M5: deferred owner-led experiments, analysis and publication; future agents, languages and documentation experiments. This is outside current framework implementation.
 Do not assume any milestone complete. Record actual commands/results, remaining tasks, decisions and blockers in docs/IMPLEMENTATION_STATUS.md. No remote publish/push or paid calls until authorized.
