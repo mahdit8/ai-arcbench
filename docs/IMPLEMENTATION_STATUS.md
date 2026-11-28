@@ -16,6 +16,23 @@ Completed locally on 2026-11-28. Linear tracks the work in NOR-19, NOR-20 and NO
 - `npm test` passed the same black-box HTTP suite for both backends. It covers valid writes, concurrent member creation, error responses, stable remainder allocation, balance conservation, settlement validation, restart persistence and demo reset.
 - `npm start` launched all three services. In the browser, the tested flow created an expense and a settlement, created a group and added a member, then switched to the layered backend and confirmed the group was isolated to the monolith. Ctrl-C stopped all three listeners.
 
+## M2 — Six architecture parity
+
+Completed locally. NOR-22 adds Clean, Hexagonal, Vertical Slice and Modular Monolith. All six run together behind the shared UI and use independent persistence. The OpenAPI operations and financial rules are unchanged.
+
+The 13 local tests cover six black-box contract runs, six static dependency checks and one startup check. The startup check hits the shared web server and all six proxied health endpoints, writes a group to one backend, verifies isolation, and confirms all seven listeners stop. The static checks cover relative import and re-export declarations, sibling implementation isolation, the Layered controller/service/persistence direction, Clean and Hexagonal inner boundaries, and Modular Monolith public module interfaces. They do not enforce all profile conventions or inspect runtime imports.
+
+| Profile | TypeScript files | Nonblank lines | Decision points |
+| --- | ---: | ---: | ---: |
+| Simple Monolith | 1 | 122 | 26 |
+| Layered | 4 | 184 | 30 |
+| Clean | 5 | 185 | 17 |
+| Hexagonal | 6 | 193 | 18 |
+| Vertical Slice | 8 | 192 | 20 |
+| Modular Monolith | 7 | 225 | 23 |
+
+Counts cover TypeScript within each backend directory, excluding shared tooling and tests. The decision-point count uses TypeScript AST nodes for branches, loops, case clauses, catches and conditional expressions. It excludes short-circuit operators and serves as a simple complexity measure.
+
 ## Remaining work
 
-M2 (NOR-22) adds Clean, Hexagonal, Vertical Slice and Modular Monolith, then verifies six-way parity. M3–M5 cover benchmark challenges and runner, community submissions, and the controlled pilot.
+M3 starts with NOR-23, freezing versioned challenges and independent acceptance. NOR-24 adds the runner. M4–M5 cover community submissions and the controlled pilot.

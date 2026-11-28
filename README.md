@@ -11,10 +11,10 @@ npm ci
 npm start
 ```
 
-Open http://127.0.0.1:4310. Choose **Simple Monolith** or **Layered Architecture** in the header. Each backend starts with its own copy of the Japan Trip fixture. **Reset demo data** replaces the selected backend's data.
+Open http://127.0.0.1:4310. Choose any of the six architectures in the header. Each backend starts with its own copy of the Japan Trip fixture. **Reset demo data** replaces the selected backend's data.
 
-`npm test` runs independent HTTP contract tests. `npm run check` runs strict TypeScript checks. To start services separately, run `npm start --workspace @arcbench/simple-monolith`, `npm start --workspace @arcbench/layered` and `npm start --workspace @arcbench/web` in separate terminals.
+`npm test` runs architecture dependency checks and independent HTTP contract tests. `npm run check` runs strict TypeScript checks. To run a backend separately, use `npm start --workspace @arcbench/<profile>`. Start the shared UI separately with `npm start --workspace @arcbench/web`.
 
-Root startup accepts `WEB_PORT`, `MONOLITH_PORT` and `LAYERED_PORT`. Set `PORT` to override a standalone service's port and configure the web server's backend endpoints with `MONOLITH_PORT` and `LAYERED_PORT`. `ARCBENCH_DATA_DIR` overrides the per-process default `.data/` directory. Set an absolute path to use the same location with root and standalone commands.
+Root startup accepts `WEB_PORT`, `MONOLITH_PORT`, `LAYERED_PORT`, `CLEAN_PORT`, `HEXAGONAL_PORT`, `VERTICAL_SLICE_PORT` and `MODULAR_MONOLITH_PORT`. Set `PORT` to override a standalone service's port and configure the web server's backend endpoints with their respective environment variables. `ARCBENCH_DATA_DIR` overrides the per-process default `.data/` directory. Set an absolute path to use the same location with root and standalone commands.
 
 The [OpenAPI contract](specification/openapi.yaml), [business rules](specification/business-rules.md) and [architecture profiles](specification/architecture-profiles.md) define the baseline. See [implementation status](docs/IMPLEMENTATION_STATUS.md) for verified features.

@@ -12,7 +12,7 @@
   ],
   "scripts": {
     "start": "node start.ts",
-    "test": "node --test tests/baseline/*.test.ts",
+    "test": "node --test tests/baseline/*.test.ts tests/architecture/*.test.ts",
     "check": "tsc --noEmit"
   },
   "devDependencies": {
