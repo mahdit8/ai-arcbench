@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SplitBill | AI ArcBench</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="brand-icon" aria-hidden="true">≋</span> SplitBill</div>
+  <div class="backend">
+    <label for="profile">Architecture</label>
+    <select id="profile" disabled></select>
+    <span id="health" role="status">Connecting</span>
+  </div>
+</header>
+<main>
+  <aside>
+    <h2>Groups</h2>
+    <div id="groups"></div>
+    <form id="group-form">
+      <label>Group name<input required name="name" maxlength="100" placeholder="Weekend trip"></label>
+      <label>Currency code<input required name="currency" value="JPY" pattern="[A-Z]{3}" maxlength="3"></label>
+      <button disabled>Create group</button>
+    </form>
+    <button id="reset" class="secondary" disabled>Reset demo data</button>
+  </aside>
+  <section class="workspace">
+    <p id="message" role="status" hidden></p>
+    <p id="empty">Choose a group to see its ledger.</p>
+    <div id="group-details" hidden>
+      <div class="title-row"><h1 id="group-name"></h1><span id="currency"></span></div>
+      <div class="panels">
+        <section class="card"><h2>Balances</h2><ul id="balances"></ul></section>
+        <section class="card"><h2>Members</h2><ul id="members"></ul>
+          <form id="member-form"><label>New member<input name="name" required maxlength="100"></label><button>Add member</button></form>
+        </section>
+        <section class="card"><h2>Expenses</h2><ul id="expenses"></ul>
+          <form id="expense-form">
+            <label>Description<input name="description" required maxlength="100"></label>
+            <label>Amount in minor units<input name="amount" type="number" min="1" max="1000000000000" required></label>
+            <label>Paid by<select name="payerId" required></select></label>
+            <fieldset><legend>Split equally among</legend><div id="participants"></div></fieldset>
+            <button>Add expense</button>
+          </form>
+        </section>
+        <section class="card"><h2>Settlements</h2><ul id="settlements"></ul>
+          <form id="settlement-form">
+            <label>From<select name="fromId" required></select></label>
+            <label>To<select name="toId" required></select></label>
+            <label>Amount in minor units<input name="amount" type="number" min="1" max="1000000000000" required></label>
+            <button>Record settlement</button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
