@@ -139,6 +139,7 @@ async function main() {
           ({ linesAdded, linesRemoved } = changes);
           patch = changes.patch;
           tests.scope = changes.allowed ? 'passed' : 'failed';
+          if (!changes.allowed) console.error('SCOPE_DISALLOWED ' + profile + ' ' + JSON.stringify(changes.paths));
         } catch {
           tests.scope = 'failed';
         }
