@@ -1,0 +1,28 @@
+{
+  "acceptance": "failed",
+  "baseline": "passed",
+  "architecture": "passed",
+  "evidence": {
+    "acceptance": {
+      "tests": 4,
+      "passed": 0,
+      "failed": 4,
+      "exitCode": 1
+    },
+    "baseline": {
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "exitCode": 0
+    },
+    "architecture": {
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "exitCode": 0
+    }
+  },
+  "scope": "passed",
+  "overall": "interrupted",
+  "failureReason": "timeout"
+}
