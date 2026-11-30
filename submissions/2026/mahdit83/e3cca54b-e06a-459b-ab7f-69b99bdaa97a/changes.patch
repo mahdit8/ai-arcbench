@@ -1,0 +1,128 @@
+diff --git a/architectures/hexagonal/core/application.ts b/architectures/hexagonal/core/application.ts
+index d0a9406..cb71b68 100644
+--- a/architectures/hexagonal/core/application.ts
++++ b/architectures/hexagonal/core/application.ts
+@@ -1,4 +1,4 @@
+-import { balances, recordingAmount, recordName, Rejection, requireIds } from './ledger.ts';
++import { allocateShares, balances, recordingAmount, recordName, Rejection, requireIds } from './ledger.ts';
+ import type { IdentityPort, LedgerPort, SplitBillPort, StoredGroup } from './ports.ts';
+ 
+ function publicGroup({ id, name, currency, createdAt }: StoredGroup) {
+@@ -47,15 +47,11 @@ export function application(ledger: LedgerPort, identity: IdentityPort): SplitBi
+         throw new Rejection('invalid', 'Select each participant once.');
+       }
+       const amount = recordingAmount(fields.amount, group.expenses);
+-      const count = participantIds.length;
+-      const quotient = Math.floor(amount / count);
+-      const remainder = amount % count;
+-      const shares = participantIds.map((memberId, index) => ({
+-        memberId, amount: quotient + (index < remainder ? 1 : 0)
+-      }));
++      const { shares, percentages } = allocateShares(amount, participantIds, fields.percentages);
+       const expense = {
+         id: identity.id(), createdAt: identity.now(), description: recordName(fields.description),
+-        amount, shares, participantIds, payerId
++        amount, shares, participantIds, payerId,
++        ...(percentages ? { percentages } : {})
+       };
+       ledger.update({ ...group, expenses: group.expenses.concat(expense) });
+       return expense;
+diff --git a/architectures/hexagonal/core/ledger.ts b/architectures/hexagonal/core/ledger.ts
+index cc58cc6..64211ea 100644
+--- a/architectures/hexagonal/core/ledger.ts
++++ b/architectures/hexagonal/core/ledger.ts
+@@ -1,5 +1,5 @@
+ import { moneyLimit, type Balance } from '../../../specification/contract.ts';
+-import type { StoredGroup } from './ports.ts';
++import type { Percentage, StoredGroup } from './ports.ts';
+ 
+ export class Rejection extends Error {
+   readonly reason: 'invalid' | 'missing' | 'conflict';
+@@ -33,6 +33,64 @@ export function recordingAmount(value: unknown, recorded: readonly { amount: num
+   return value;
+ }
+ 
++export type Allocation = {
++  shares: { memberId: string; amount: number }[];
++  percentages?: Percentage[];
++};
++
++// participantIds must be sorted ascending, deduplicated, and known members.
++export function allocateShares(amount: number, participantIds: string[], raw: unknown): Allocation {
++  if (raw === undefined) {
++    const count = participantIds.length;
++    const quotient = Math.floor(amount / count);
++    const remainder = amount % count;
++    const shares = participantIds.map((memberId, index) => ({
++      memberId, amount: quotient + (index < remainder ? 1 : 0)
++    }));
++    return { shares };
++  }
++
++  const participantSet = new Set(participantIds);
++  if (!Array.isArray(raw) || raw.length !== participantIds.length) {
++    throw new Rejection('invalid', 'List each participant once in percentages.');
++  }
++  const basisByMember = new Map<string, number>();
++  for (const entry of raw) {
++    if (!entry || typeof entry !== 'object') {
++      throw new Rejection('invalid', 'Each percentage needs memberId and basisPoints.');
++    }
++    const { memberId, basisPoints } = entry as Record<string, unknown>;
++    if (typeof memberId !== 'string' || !participantSet.has(memberId) || basisByMember.has(memberId)) {
++      throw new Rejection('invalid', 'List each participant once in percentages.');
++    }
++    if (typeof basisPoints !== 'number' || !Number.isInteger(basisPoints) || basisPoints < 1) {
++      throw new Rejection('invalid', 'Each basis-point value must be a positive integer.');
++    }
++    basisByMember.set(memberId, basisPoints);
++  }
++  let sum = 0;
++  for (const basisPoints of basisByMember.values()) sum += basisPoints;
++  if (sum !== 10_000) throw new Rejection('invalid', 'Basis points must sum to 10,000.');
++
++  const total = BigInt(amount);
++  const entries = participantIds.map(memberId => {
++    const product = total * BigInt(basisByMember.get(memberId)!);
++    return { memberId, floor: Number(product / 10_000n), remainder: Number(product % 10_000n) };
++  });
++  const leftover = amount - entries.reduce((running, entry) => running + entry.floor, 0);
++  const bonus = new Set(
++    [...entries]
++      .sort((a, b) => b.remainder - a.remainder || (a.memberId < b.memberId ? -1 : 1))
++      .slice(0, leftover)
++      .map(entry => entry.memberId)
++  );
++  const shares = entries.map(entry => ({
++    memberId: entry.memberId, amount: entry.floor + (bonus.has(entry.memberId) ? 1 : 0)
++  }));
++  const percentages = participantIds.map(memberId => ({ memberId, basisPoints: basisByMember.get(memberId)! }));
++  return { shares, percentages };
++}
++
+ export function balances(group: StoredGroup): Balance[] {
+   const result = group.members.map(({ id }) => ({ memberId: id, amount: 0 }));
+   const byMember = new Map(result.map(balance => [balance.memberId, balance]));
+diff --git a/architectures/hexagonal/core/ports.ts b/architectures/hexagonal/core/ports.ts
+index 4c12bf6..6be14a4 100644
+--- a/architectures/hexagonal/core/ports.ts
++++ b/architectures/hexagonal/core/ports.ts
+@@ -1,6 +1,8 @@
+ import type { Expense, Group, GroupDetail, Member, Settlement } from '../../../specification/contract.ts';
+ 
+-export type StoredGroup = Omit<GroupDetail, 'balances'>;
++export type Percentage = { memberId: string; basisPoints: number };
++export type StoredExpense = Expense & { percentages?: Percentage[] };
++export type StoredGroup = Omit<GroupDetail, 'balances' | 'expenses'> & { expenses: StoredExpense[] };
+ type Fields = Record<string, unknown>;
+ 
+ export interface SplitBillPort {
+@@ -8,7 +10,7 @@ export interface SplitBillPort {
+   group(id: string): GroupDetail;
+   create(fields: Fields): Group;
+   enroll(id: string, fields: Fields): Member;
+-  charge(id: string, fields: Fields): Expense;
++  charge(id: string, fields: Fields): StoredExpense;
+   settle(id: string, fields: Fields): Settlement;
+   restoreDemo(): Group[];
+ }
