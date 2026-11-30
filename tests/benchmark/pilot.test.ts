@@ -12,6 +12,7 @@ function attempt(order: number, success: boolean, wallMs: number): Run {
       order, repetition: placement.repetition, seed: pilot.seed, synthetic: false,
       evaluatorRevision: 'modelled-evaluator', modelRequested: 'modelled-model', modelsObserved: ['modelled-model'], settingsSha256: 'fixed-settings'
     },
+    tests: { acceptance: success ? 'passed' : 'failed', baseline: 'passed', architecture: 'passed', scope: 'passed' },
     metrics: { success, wallMs, inputTokens: wallMs * 10, outputTokens: 100, cacheReadTokens: 20, cacheWriteTokens: 10, costUsd: success ? wallMs / 100 : null, agentOutcome: success ? 'completed' : 'timeout' }
   } as Run;
 }
@@ -29,6 +30,8 @@ test('pilot pairs successful attempts and reports missing and censored records',
   const layered = result.taskSummaries.find(row => row.task === 'T001' && row.architecture === 'layered')!;
   equal(layered.timeouts, 1);
   equal(layered.successRate, 0.5);
+  equal(layered.testTokens.median, 0);
+  equal(layered.combinedTokenSum, 10010);
   const pairs = result.paired.find(row => row.architecture === 'layered')!;
   equal(pairs.completePairs, 2);
   equal(pairs.bothPassed, 1);

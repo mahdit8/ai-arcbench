@@ -115,6 +115,9 @@
         }
       ]
     },
+    "testTokens": {
+      "enum": [0, null]
+    },
     "costUsd": {
       "anyOf": [
         {

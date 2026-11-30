@@ -6,6 +6,7 @@ import { artifactNames, summaryText, telemetryText } from '../runner/artifacts.t
 import { loadTask, sha256 } from '../runner/task.ts';
 import { allowedPath, git, workspace } from '../runner/workspace.ts';
 import { checksPassed, evaluationOutcome, isolationFor, type Manifest, type Metrics, type TestResults } from '../schemas/run.ts';
+import { evaluatorTokens } from '../reporters/tokens.ts';
 import { evaluate } from '../runner/evaluator.ts';
 
 const Ajv = AjvModule.default;
@@ -49,6 +50,9 @@ export function validateArtifacts(repo: string, raw: ArtifactSource) {
   assert(checkManifest(manifest), 'Invalid manifest schema.');
   assert(checkMetrics(metrics), 'Invalid metrics schema.');
   assert(checkTests(tests), 'Invalid test-results schema.');
+  if (metrics.testTokens !== undefined) {
+    assert(metrics.testTokens === evaluatorTokens(tests), 'Test tokens do not match the independent evaluator.');
+  }
 
   const isLive = manifest.agent !== 'mock';
   const container = isolationFor(manifest) === 'container';

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Manifest, Metrics, TestResults } from '../schemas/run.ts';
+import { tokenBreakdown } from '../reporters/tokens.ts';
 import { sha256 } from './task.ts';
 
 const pretty = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
@@ -12,6 +13,11 @@ export function summaryText(manifest: Omit<Manifest, 'artifactHashes'>, metrics:
     : manifest.isolationMode === 'local-workspace'
       ? ['Isolation local-workspace. Directory separation does not restrict the agent’s host OS access.']
       : [];
+  const usage = metrics.testTokens === undefined ? [] : [
+    '', '| Implementation tokens | Test tokens | Combined tokens |',
+    '| ---: | ---: | ---: |',
+    '| ' + Object.values(tokenBreakdown(metrics, tests)).map(value => value ?? 'N/A').join(' | ') + ' |', ''
+  ];
   const report = manifest.batchId ? [
     'Feature ' + manifest.taskTitle + '. Scope is the selected backend’s TypeScript. Acceptance details are in the frozen task.',
     'Agent ' + manifest.agent + '/' + manifest.agentVersion + '. Requested model `' + manifest.modelRequested +
@@ -22,7 +28,7 @@ export function summaryText(manifest: Omit<Manifest, 'artifactHashes'>, metrics:
     '| ---: | ---: | ---: | ---: | ---: |',
     '| ' + [metrics.inputTokens, metrics.outputTokens, metrics.cacheReadTokens, metrics.cacheWriteTokens, metrics.wallMs]
       .map(value => value ?? 'N/A').join(' | ') + ' |', '',
-    '[Patch](changes.patch) · [Test evidence](test-results.json) · [Run metadata](manifest.json)',
+    ...usage, '[Patch](changes.patch) · [Test evidence](test-results.json) · [Run metadata](manifest.json)',
     metrics.unknownReason ?? ''
   ] : [];
   return [

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 681" role="img" aria-labelledby="title desc">
+  <title id="title">How AI ArcBench works</title>
+  <desc id="desc">A contributor requests a feature in plain English. The runner selects a frozen task and delivers the same written prompt to a fresh agent session for each of six software architectures. The provider reports implementation tokens and the independent tests use zero model tokens. Batch reports preserve both counts and their sum, and accepted GitHub submissions feed the benchmark results.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10z" fill="#8096b2"/>
+    </marker>
+  </defs>
+  <rect width="760" height="681" rx="20" fill="#111a2b"/>
+
+  <g fill="none" stroke="#8096b2" stroke-width="2">
+    <path d="M360 96H397" marker-end="url(#arrow)"/>
+    <path d="M553 141v12H380v12" marker-end="url(#arrow)"/>
+    <path d="M380 249v18" marker-end="url(#arrow)"/>
+    <path d="M380 376v12H207v12" marker-end="url(#arrow)"/>
+    <path d="M380 388h173v12" marker-end="url(#arrow)"/>
+    <path d="M207 486v12h346v-12"/>
+    <path d="M380 498v12" marker-end="url(#arrow)"/>
+    <path d="M380 573v20" marker-end="url(#arrow)"/>
+  </g>
+
+  <g fill="#18263c" stroke="#3a506f">
+    <rect x="54" y="52" width="306" height="89" rx="12"/>
+    <rect x="400" y="52" width="306" height="89" rx="12"/>
+    <rect x="54" y="168" width="652" height="81" rx="12"/>
+    <rect x="54" y="270" width="652" height="106" rx="12"/>
+    <rect x="54" y="403" width="306" height="83" rx="12"/>
+    <rect x="400" y="403" width="306" height="83" rx="12"/>
+    <rect x="54" y="596" width="652" height="62" rx="12"/>
+  </g>
+  <rect x="54" y="513" width="652" height="60" rx="12" fill="#173330" stroke="#58ba9f"/>
+
+  <g font-family="system-ui, -apple-system, sans-serif">
+    <text x="54" y="35" fill="#edf4ff" font-size="25" font-weight="700">How AI ArcBench works</text>
+    <g fill="#edf4ff" font-size="19" font-weight="600">
+      <text x="74" y="84">Ask in plain English</text>
+      <text x="420" y="84">Runner selects the task</text>
+      <text x="74" y="199">Every agent session reads the same written spec</text>
+      <text x="74" y="300">One fresh workspace per architecture and attempt</text>
+      <text x="74" y="435" fill="#91bdff">Implementation tokens</text>
+      <text x="420" y="435" fill="#97e9cc">Test tokens</text>
+      <text x="380" y="550" text-anchor="middle" fill="#d0fbeb">Combined tokens = implementation + tests</text>
+      <text x="74" y="622">Batch report → reviewed GitHub PR → accepted results</text>
+    </g>
+    <g fill="#bacbe1" font-size="16">
+      <text x="74" y="111">“Try percentage-based splits</text>
+      <text x="74" y="131">on all six architectures.”</text>
+      <text x="420" y="111">T001 loads the saved feature spec.</text>
+      <text x="74" y="223">Same model, task text and settings. Only the target backend varies.</text>
+      <text x="74" y="330">Simple Monolith</text><text x="294" y="330">Layered</text><text x="510" y="330">Clean</text>
+      <text x="74" y="355">Hexagonal</text><text x="294" y="355">Vertical Slice</text><text x="510" y="355">Modular Monolith</text>
+      <text x="74" y="459">Input, output and cache tokens</text>
+      <text x="74" y="478">reported for the coding session.</text>
+      <text x="420" y="459">Independent tests use 0 model</text>
+      <text x="420" y="478">tokens when they run.</text>
+      <text x="74" y="645">Compare per-architecture usage, sums and pass rates.</text>
+    </g>
+  </g>
+</svg>

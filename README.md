@@ -2,6 +2,14 @@
 
 AI ArcBench measures how software architecture affects coding agents. SplitBill gives each backend the same expense-sharing behavior and REST contract.
 
+## How the benchmark works
+
+![AI ArcBench workflow from a plain-English feature request through six architecture runs, implementation and test tokens, and accepted benchmark results](docs/benchmark-workflow.svg)
+
+Contributors can describe a feature in plain English. The runner selects the versioned task and sends its written spec to each fresh agent session. Use the same task, model, and settings when comparing architectures.
+
+The reports split **implementation tokens**, **test tokens**, and **combined tokens** for each architecture and attempt. The independent tests use **0 model tokens** when they run. The combined value is the sum of the two phases. It stays unavailable if either phase count is unavailable. Architecture-level sums include all attempts in the matched group and require complete counts.
+
 ## Run locally
 
 Use Node 22.23.5 from `.nvmrc`, npm, Git and `tar`. From the project root, run:

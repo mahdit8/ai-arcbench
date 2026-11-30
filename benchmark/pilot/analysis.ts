@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { isolationFor } from '../schemas/run.ts';
-import { totalTokens } from '../reporters/tokens.ts';
+import { sumTokens, tokenBreakdown } from '../reporters/tokens.ts';
 import { distribution } from '../reporters/results.ts';
 import { readArtifacts, validateArtifacts, type Run } from '../validators/artifacts.ts';
 import { pilot, pilotSchedule } from './design.ts';
@@ -53,6 +53,8 @@ export function analyzePilot(runs: Run[], offline: boolean) {
       byKey.get(pairedKey(task, architecture, index + 1))).filter((run): run is Run => run !== undefined);
     const attempts = records.map(run => run.metrics);
     const successful = attempts.filter(metric => metric.success);
+    const usage = records.map(({ metrics, tests }) => tokenBreakdown(metrics, tests));
+    const combined = usage.map(tokens => tokens.totalTokens);
     const failureOutcomes: Record<string, number> = {};
     for (const entry of attempts) {
       if (!entry.success) failureOutcomes[entry.agentOutcome] = (failureOutcomes[entry.agentOutcome] ?? 0) + 1;
@@ -64,8 +66,11 @@ export function analyzePilot(runs: Run[], offline: boolean) {
       successes: successful.length, failures: attempts.length - successful.length, withoutExactModel,
       failureOutcomes, timeouts: failureOutcomes.timeout ?? 0,
       successRate: attempts.length ? successful.length / attempts.length : null,
-      totalTokens: distribution(attempts.map(totalTokens)),
-      totalTokensSuccessful: distribution(successful.map(totalTokens)),
+      implementationTokens: distribution(usage.map(tokens => tokens.implementationTokens)),
+      testTokens: distribution(usage.map(tokens => tokens.testTokens)),
+      combinedTokenSum: sumTokens(combined),
+      totalTokens: distribution(combined),
+      totalTokensSuccessful: distribution(combined.filter((_, index) => attempts[index].success)),
       wallMsSuccessful: distribution(successful.map(metric => metric.wallMs)),
       costUsdSuccessful: distribution(successful.map(metric => metric.costUsd))
     };
@@ -82,14 +87,16 @@ export function analyzePilot(runs: Run[], offline: boolean) {
     const cost: number[] = [];
     for (const task of pilot.tasks) {
       for (let repetition = 1; repetition <= pilot.repetitions; repetition++) {
-        const treatment = byKey.get(pairedKey(task, architecture, repetition))?.metrics;
-        const control = byKey.get(pairedKey(task, pilot.control, repetition))?.metrics;
-        if (!treatment || !control) continue;
+        const treatmentRun = byKey.get(pairedKey(task, architecture, repetition));
+        const controlRun = byKey.get(pairedKey(task, pilot.control, repetition));
+        if (!treatmentRun || !controlRun) continue;
+        const treatment = treatmentRun.metrics;
+        const control = controlRun.metrics;
         completePairs++;
         if (treatment.success && control.success) {
           bothPassed++;
-          const treatmentTokens = totalTokens(treatment);
-          const controlTokens = totalTokens(control);
+          const treatmentTokens = tokenBreakdown(treatment, treatmentRun.tests).totalTokens;
+          const controlTokens = tokenBreakdown(control, controlRun.tests).totalTokens;
           if (treatmentTokens !== null && controlTokens !== null) tokens.push(treatmentTokens - controlTokens);
           elapsed.push(treatment.wallMs - control.wallMs);
           if (treatment.costUsd !== null && control.costUsd !== null) cost.push(treatment.costUsd - control.costUsd);

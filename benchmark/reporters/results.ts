@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Run } from '../validators/artifacts.ts';
 import { repositoryRoot } from '../validators/artifacts.ts';
 import { isolationFor } from '../schemas/run.ts';
-import { totalTokens } from './tokens.ts';
+import { sumTokens, tokenBreakdown } from './tokens.ts';
 
 export function distribution(values: (number | null)[]) {
   const sorted = values.filter((value): value is number => value !== null).sort((a, b) => a - b);
@@ -40,6 +40,10 @@ export function aggregate(runs: Run[], includeSynthetic = false) {
   return [...groups.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, group]) => {
     const metrics = group.map(run => run.metrics);
     const successes = metrics.filter(metric => metric.success);
+    const usage = group.map(({ metrics, tests }) => tokenBreakdown(metrics, tests));
+    const implementation = usage.map(tokens => tokens.implementationTokens);
+    const testing = usage.map(tokens => tokens.testTokens);
+    const combined = usage.map(tokens => tokens.totalTokens);
     const failures = metrics.filter(metric => !metric.success);
     const observedMismatch = group.filter(({ manifest }) => manifest.modelsObserved.length !== 1 ||
       manifest.modelsObserved[0] !== manifest.modelRequested).length;
@@ -51,8 +55,13 @@ export function aggregate(runs: Run[], includeSynthetic = false) {
       timeouts: metrics.filter(metric => metric.agentOutcome === 'timeout').length,
       cancellations: metrics.filter(metric => metric.agentOutcome === 'canceled').length,
       budgetExhaustions: metrics.filter(metric => metric.agentOutcome === 'budget_exhausted').length,
-      totalTokens: distribution(metrics.map(totalTokens)),
-      successfulTotalTokens: distribution(successes.map(totalTokens)),
+      implementationTokens: distribution(implementation),
+      testTokens: distribution(testing),
+      totalTokens: distribution(combined),
+      successfulTotalTokens: distribution(combined.filter((_, index) => metrics[index].success)),
+      implementationTokenSum: sumTokens(implementation),
+      testTokenSum: sumTokens(testing),
+      combinedTokenSum: sumTokens(combined),
       inputTokens: distribution(metrics.map(metric => metric.inputTokens)),
       outputTokens: distribution(metrics.map(metric => metric.outputTokens)),
       cacheReadTokens: distribution(metrics.map(metric => metric.cacheReadTokens)),
@@ -69,12 +78,13 @@ type Summary = ReturnType<typeof aggregate>[number];
 
 export function resultsMarkdown(rows: Summary[]) {
   if (!rows.length) return 'No eligible runs have been accepted yet.';
-  const header = '| Task | Architecture | Model | Isolation | Runs | Passed | Failed | Timed out | Median tokens per attempt | Median tokens per success |\n' +
-    '| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |';
+  const header = '| Task | Architecture | Model | Isolation | Runs | Passed | Failed | Timed out | Median impl. | Median test | Median combined | Median combined on success | Combined sum |\n' +
+    '| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |';
   return header + '\n' + rows.map(row => {
     const model = /^[a-zA-Z0-9.][a-zA-Z0-9_.-]*$/.test(row.model) ? row.model : '`' + row.model + '`';
-    return '| ' + [row.task + ' ' + row.taskVersion, row.architecture, model, row.isolationMode, row.attempts, row.successes, row.failures,
-      row.timeouts, row.totalTokens.median ?? '—', row.successfulTotalTokens.median ?? '—'].join(' | ') + ' |';
+    return '| ' + [row.task + ' ' + row.taskVersion, row.architecture, model, row.isolationMode, row.attempts, row.successes, row.failures, row.timeouts,
+      row.implementationTokens.median ?? '—', row.testTokens.median ?? '—', row.totalTokens.median ?? '—',
+      row.successfulTotalTokens.median ?? '—', row.combinedTokenSum ?? '—'].join(' | ') + ' |';
   }).join('\n');
 }
 
@@ -82,8 +92,8 @@ function resultsCsv(rows: Summary[]) {
   const fields = ['task', 'taskVersion', 'architecture', 'language', 'baseline', 'promptSha256', 'evaluatorRevision',
     'runnerVersion', 'agent', 'agentVersion', 'model', 'settingsSha256', 'docsCondition', 'platform', 'provider', 'isolationMode', 'agentImage',
     'evaluationImage', 'evidence', 'attempts', 'successes', 'failures', 'withoutExactModelEvidence', 'successRate',
-    'timeouts', 'cancellations', 'budgetExhaustions'] as const;
-  const measures = ['totalTokens', 'successfulTotalTokens', 'inputTokens', 'outputTokens', 'cacheReadTokens',
+    'timeouts', 'cancellations', 'budgetExhaustions', 'implementationTokenSum', 'testTokenSum', 'combinedTokenSum'] as const;
+  const measures = ['implementationTokens', 'testTokens', 'totalTokens', 'successfulTotalTokens', 'inputTokens', 'outputTokens', 'cacheReadTokens',
     'cacheWriteTokens', 'wallMs', 'costUsd', 'successfulWallMs', 'successfulCostUsd'] as const;
   const stats = ['n', 'median', 'q1', 'q3'] as const;
   function csv(value: string | number | null) {
@@ -110,17 +120,17 @@ export function generate(repo: string, rows: ReturnType<typeof aggregate>, accep
   const details = acceptedRuns.filter(run => !run.manifest.synthetic).sort((a, b) =>
     a.manifest.runId.localeCompare(b.manifest.runId)).map(({ manifest: m, metrics, tests, submissionPath }) => ({
     runId: m.runId, batchId: m.batchId ?? null, ...stratum({ manifest: m, metrics, tests, patch: '' }),
-    observedModels: m.modelsObserved, outcome: metrics.agentOutcome, success: metrics.success, totalTokens: totalTokens(metrics),
+    observedModels: m.modelsObserved, outcome: metrics.agentOutcome, success: metrics.success, ...tokenBreakdown(metrics, tests),
     wallMs: metrics.wallMs, checks: { acceptance: tests.acceptance, baseline: tests.baseline, architecture: tests.architecture, scope: tests.scope },
     summary: submissionPath ? '../' + submissionPath + '/summary.md' : null
   }));
   writeFileSync(join(results, 'runs.json'), JSON.stringify({ schemaVersion: 1, runs: details }, null, 2) + '\n');
   const rowsMd = details.map(row => '| ' + [row.summary ? '[' + row.runId + '](' + row.summary + ')' : row.runId,
-    row.task, row.architecture, row.agent + '/' + row.agentVersion, row.model, row.totalTokens ?? 'N/A', row.wallMs,
+    row.task, row.architecture, row.agent + '/' + row.agentVersion, row.model, row.implementationTokens ?? 'N/A', row.testTokens ?? 'N/A', row.totalTokens ?? 'N/A', row.wallMs,
     row.success ? 'passed' : row.outcome === 'completed' ? 'evaluation failed' : row.outcome].join(' | ') + ' |');
   writeFileSync(join(results, 'runs.md'), '# Accepted attempts\n\n' + (rowsMd.length
-    ? ['| Run | Task | Architecture | Agent/version | Model | Tokens | Wall ms | Outcome |',
-      '| --- | --- | --- | --- | --- | ---: | ---: | --- |', ...rowsMd].join('\n') : 'No eligible runs have been accepted yet.') + '\n');
+    ? ['| Run | Task | Architecture | Agent/version | Model | Implementation tokens | Test tokens | Combined tokens | Wall ms | Outcome |',
+      '| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |', ...rowsMd].join('\n') : 'No eligible runs have been accepted yet.') + '\n');
   const path = join(repo, 'README.md');
   const readme = readFileSync(path, 'utf8');
   const start = '<!-- ARCBENCH_RESULTS_START -->';

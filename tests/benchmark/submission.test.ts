@@ -85,6 +85,10 @@ test('submission validator checks artifacts, digests, scope and patch applicatio
   const inconsistent = { ...files, 'metrics.json': JSON.stringify({ ...metrics(true), wallMs: -1 }) };
   throws(() => validateArtifacts(repo, inconsistent), /Invalid metrics/);
   for (const name of artifactNames) equal(sha256(files[name]), validated.manifest.artifactHashes[name]);
+  const skipped = { acceptance: 'skipped', architecture: 'skipped', baseline: 'skipped', scope: 'skipped' } as const;
+  const badUsage = writeArtifacts(join(directory, 'bad-usage'), manifest(true),
+    { ...metrics(true), testTokens: 0, success: false }, skipped, '');
+  throws(() => validateArtifacts(repo, readArtifacts(badUsage)), /Test tokens do not match/);
 });
 
 test('reports exclude synthetic data, preserve failed attempts and are stable', t => {
@@ -106,6 +110,16 @@ test('reports exclude synthetic data, preserve failed attempts and are stable', 
   equal(row.costUsd.n, 1);
   equal(row.totalTokens.n, 1);
   equal(row.totalTokens.median, 540);
+  equal(row.implementationTokens.median, 540);
+  equal(row.testTokens.median, 0);
+  equal(row.combinedTokenSum, null);
+  equal(row.testTokenSum, 0);
+  equal(aggregate([actual])[0].combinedTokenSum, 540);
+  const skipped = { ...actual, tests: { acceptance: 'skipped', architecture: 'skipped', baseline: 'skipped', scope: 'skipped' } } as const;
+  const skippedRow = aggregate([skipped])[0];
+  equal(skippedRow.implementationTokenSum, 540);
+  equal(skippedRow.testTokenSum, null);
+  equal(skippedRow.combinedTokenSum, null);
   equal(row.successfulTotalTokens.median, 540);
   equal(row.inputTokens.n, 2);
   deepEqual(aggregate([failed, actual, fixture]), rows);
@@ -173,7 +187,7 @@ test('a complete batch prepares a single validated PR with every outcome and mis
   const records = design.map(run => {
     const passed = run.profile === 'simple-monolith';
     const measured = { ...metrics(false), inputTokens: passed ? 400 : null, costUsd: null,
-      success: passed, filesChanged: 0, linesAdded: 0, linesRemoved: 0, requestCount: null,
+      success: passed, testTokens: 0, filesChanged: 0, linesAdded: 0, linesRemoved: 0, requestCount: null,
       costSource: null, costCurrency: null, pricingDate: null,
       unknownReason: 'Absent from agent telemetry or unavailable for this outcome.' } as const;
     const success = { tests: 1, passed: 1, failed: 0, exitCode: 0 };
@@ -220,6 +234,8 @@ test('a complete batch prepares a single validated PR with every outcome and mis
   const files = readBatch(join(trusted, path));
   match(files['pr-title.txt'], /\[Benchmark\] T001/);
   match(files['pr-body.md'], /evaluation failed/);
+  match(files['pr-body.md'], /Implementation tokens \| Test tokens \| Combined tokens/);
+  match(files['summary.md'], /Token sums/);
   const linkedBody = githubPrBody(files['pr-body.md'], path, 'fixture-owner/fixture-repo', base);
   match(linkedBody, /https:\/\/github\.com\/fixture-owner\/fixture-repo\/blob\//);
   match(files['pr-body.md'], /N\/A/);

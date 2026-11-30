@@ -58,6 +58,7 @@ export type Metrics = {
   outputTokens: number | null;
   cacheReadTokens: number | null;
   cacheWriteTokens: number | null;
+  testTokens?: 0 | null;
   costUsd: number | null;
   turns: number | null;
   toolCalls: number | null;

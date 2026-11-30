@@ -7,6 +7,7 @@ import type { Batch } from '../schemas/batch.ts';
 import { isolationFor } from '../schemas/run.ts';
 import type { Run } from '../validators/artifacts.ts';
 import { aggregate } from '../reporters/results.ts';
+import { tokenBreakdown } from '../reporters/tokens.ts';
 
 export function runFolder(manifest: Run['manifest'], handle: string) {
   return posix.join('submissions', manifest.startedAt.slice(0, 4), handle, manifest.runId);
@@ -37,6 +38,9 @@ export function batchReport(repo: string, batch: Batch, runs: Run[]) {
     (batch.architectures.length === profiles.length ? 'all-architectures' : batch.architectures.join(',')) +
     ' | ' + batch.agent + '/' + batch.model + ' | ' + batch.batchId;
   const byRun = new Map(runs.map(run => [run.manifest.runId, run]));
+  const splitUsage = runs.some(({ metrics }) => metrics.testTokens !== undefined);
+  const usageHeader = splitUsage ? ' Implementation tokens | Test tokens | Combined tokens |' : '';
+  const usageAlignment = splitUsage ? ' ---: | ---: | ---: |' : '';
   const show = (metric: number | null) => metric ?? 'N/A';
   const lines = [
     '## Experiment objective', '',
@@ -51,8 +55,8 @@ export function batchReport(repo: string, batch: Batch, runs: Run[]) {
       '- Runner `' + m.runnerVersion + '`, agent `' + m.agentVersion + '`, evaluator `' + m.evaluatorRevision +
       '`, platform `' + m.platform + '`, settings `' + m.settingsSha256 + '`.'))].sort(),
     '', '## Attempts', '',
-    '| Run ID | Task | Architecture | Agent/version | Observed model | Repeat | Input | Output | Cache read | Cache write | Wall ms | Cost USD | Outcome | Acceptance / baseline | Human interventions | Artifacts |',
-    '| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | --- |'
+    '| Run ID | Task | Architecture | Agent/version | Observed model | Repeat | Input | Output | Cache read | Cache write |' + usageHeader + ' Wall ms | Cost USD | Outcome | Acceptance / baseline | Human interventions | Artifacts |',
+    '| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |' + usageAlignment + ' ---: | ---: | --- | --- | ---: | --- |'
   ];
   const tableStart = lines.length;
   for (const record of batch.attempts) {
@@ -60,14 +64,14 @@ export function batchReport(repo: string, batch: Batch, runs: Run[]) {
     const run = byRun.get(record.runId ?? '');
     if (!run) {
       lines.push('| — | ' + slot.task.id + ' | ' + slot.profile + ' | — | — | ' + slot.repetition +
-        ' | — | — | — | — | — | — | ' + (record.missingReason ?? 'missing') + ' | — | — | — |');
+        ' | — | — | — | — |' + (splitUsage ? ' — | — | — |' : '') + ' — | — | ' + (record.missingReason ?? 'missing') + ' | — | — | — |');
       continue;
     }
     const { manifest: m, metrics, tests } = run;
     const path = batch.contributor ? posix.relative(batchFolder(batch), runFolder(m, batch.contributor)) : '../../' + m.runId;
     lines.push('| ' + [m.runId, m.task, m.architecture, m.agent + '/' + m.agentVersion, m.modelsObserved.join(', ') || 'N/A (' + (m.observedModelReason ?? 'unreported') + ')',
       m.repetition, show(metrics.inputTokens), show(metrics.outputTokens), show(metrics.cacheReadTokens),
-      show(metrics.cacheWriteTokens), metrics.wallMs, show(metrics.costUsd), metrics.success ? 'passed' :
+      show(metrics.cacheWriteTokens), ...(splitUsage ? Object.values(tokenBreakdown(metrics, tests)).map(show) : []), metrics.wallMs, show(metrics.costUsd), metrics.success ? 'passed' :
       metrics.agentOutcome === 'completed' ? 'evaluation failed' : metrics.agentOutcome,
       tests.acceptance + ' / ' + tests.baseline, metrics.humanInterventions,
       '[Summary](' + path + '/summary.md) · [Patch](' + path + '/changes.patch)'].join(' | ') + ' |');
@@ -80,11 +84,17 @@ export function batchReport(repo: string, batch: Batch, runs: Run[]) {
     ...[...new Set(runs.map(run => run.metrics.unknownReason).filter(Boolean))].sort().map(reason => '- ' + reason));
   // Reuse the public grouping rules while retaining synthetic observations only in this private fixture report.
   const groups = aggregate(runs, true);
+  if (splitUsage) lines.push('The independent evaluator uses zero model tokens when it runs. A sum is N/A if any constituent count is unavailable.');
   for (const row of groups) {
+    const median = splitUsage ? row.totalTokens : row.implementationTokens;
     lines.push('- ' + row.task + ' / ' + row.architecture + ' / ' + row.agent + ' / ' + row.model +
       '. n=' + row.attempts + ', passed=' + row.successes + ', failed=' + row.failures + ', timeouts=' + row.timeouts +
-      '. Tokens median ' + show(row.totalTokens.median) + ' (Q1 ' + show(row.totalTokens.q1) + ', Q3 ' + show(row.totalTokens.q3) +
+      '. Tokens median ' + show(median.median) + ' (Q1 ' + show(median.q1) + ', Q3 ' + show(median.q3) +
       '). Wall ms median ' + show(row.wallMs.median) + ' (Q1 ' + show(row.wallMs.q1) + ', Q3 ' + show(row.wallMs.q3) + ').');
+    if (splitUsage) {
+      lines.push('  - Token sums · implementation ' + show(row.implementationTokenSum) + ', tests ' +
+        show(row.testTokenSum) + ', combined ' + show(row.combinedTokenSum) + '.');
+    }
   }
   lines.push('', '## Reproduction', '', '```sh', 'npm ci', command(batch), '```', '',
     batch.contributor

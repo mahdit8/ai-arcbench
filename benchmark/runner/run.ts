@@ -10,6 +10,7 @@ import { taskIds } from '../../tests/acceptance/suite.ts';
 import { checksPassed, evaluationOutcome, type Manifest, type Metrics, type TestResults } from '../schemas/run.ts';
 import type { Batch } from '../schemas/batch.ts';
 import type { Run } from '../validators/artifacts.ts';
+import { evaluatorTokens } from '../reporters/tokens.ts';
 import { writeBatch } from '../batches/files.ts';
 import { writeArtifacts } from './artifacts.ts';
 import { requireImage } from './docker.ts';
@@ -18,7 +19,7 @@ import { loadTask, sha256 } from './task.ts';
 import { git, workspace } from './workspace.ts';
 import { schedule } from './schedule.ts';
 
-const runnerVersion = '0.4.0';
+const runnerVersion = '0.4.1';
 const repo = resolve('.');
 
 const options = {
@@ -155,7 +156,7 @@ async function main() {
     const exactModel = !live || (modelsObserved.length === 1 && modelsObserved[0] === model);
     const metrics: Metrics = {
       ...measured, agentOutcome, agentExitCode: exitCode, wallMs, filesChanged, linesAdded, linesRemoved,
-      requestCount: null, costSource: measured.costUsd === null ? null : 'agent-estimate',
+      requestCount: null, testTokens: evaluatorTokens(tests), costSource: measured.costUsd === null ? null : 'agent-estimate',
       costCurrency: measured.costUsd === null ? null : 'USD', pricingDate: null,
       success: agentOutcome === 'completed' && exactModel && checksPassed(tests),
       contextPeakTokens: null, retries: null, humanInterventions: cancellation.signal.aborted ? 1 : 0,
