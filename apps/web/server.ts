@@ -5,7 +5,9 @@ import { endpoints } from '../../tooling/profiles.ts';
 const files = [
   ['/', 'index.html', 'text/html'],
   ['/app.js', 'app.js', 'text/javascript'],
-  ['/style.css', 'style.css', 'text/css']
+  ['/style.css', 'style.css', 'text/css'],
+  ['/benchmark-workflow.html', '../../docs/benchmark-workflow.html', 'text/html'],
+  ['/benchmark-workflow.svg', '../../docs/benchmark-workflow.svg', 'image/svg+xml']
 ] as const;
 const assets = new Map<string, { data: Buffer; type: string }>(files.map(([route, file, type]) => [route, {
   data: readFileSync(new URL(file, import.meta.url)), type: type + '; charset=utf-8'

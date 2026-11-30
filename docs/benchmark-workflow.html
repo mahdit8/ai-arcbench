@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Explore AI ArcBench</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 16px/1.55 system-ui, sans-serif;
+      --background: light-dark(#f0f4f9, #0b1220);
+      --panel: light-dark(#fff, #172337);
+      --text: light-dark(#162238, #edf4ff);
+      --secondary: light-dark(#475a70, #b9cce5);
+      --border: light-dark(#cbd8e7, #465d7b);
+      --accent: light-dark(#08705a, #97e9cc);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--background); color: var(--text); }
+    main { width: min(100% - 2rem, 760px); margin: 2rem auto 3rem; }
+    h1, h2, p, figure { margin: 0; }
+    h1 { margin-bottom: .75rem; line-height: 1.18; }
+    h2 { font-size: 1rem; }
+    code { color: var(--accent); overflow-wrap: anywhere; }
+    img { display: block; width: 100%; height: auto; }
+    .selection { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+    select { max-width: 100%; padding: .5rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--panel); color: var(--text); font: inherit; }
+    .task, .diagram { margin-top: 1rem; }
+    .task { border: 1px solid var(--border); border-radius: .75rem; padding: 1rem; background: var(--panel); }
+    .task p { margin-top: .25rem; }
+    .prompt { border-top: 1px solid var(--border); margin-top: .75rem; padding-top: .75rem; }
+    .source { color: var(--secondary); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Explore an AI ArcBench task</h1>
+    <div class="selection">
+      <label for="task">Benchmark task</label>
+      <select id="task">
+        <option value="T001">T001 · Percentage splits</option>
+        <option value="T007">T007 · Edit or reverse expenses</option>
+        <option value="T015">T015 · Prevent duplicate expenses</option>
+      </select>
+    </div>
+    <section class="task" aria-live="polite" aria-labelledby="request-label">
+      <h2 id="request-label">What the contributor asks</h2>
+      <p id="request">“Try percentage-based expense splits on all six architectures.”</p>
+      <p>Runner selection <code id="selector">--task T001</code></p>
+      <div class="prompt">
+        <h2>What the benchmarked agent reads</h2>
+        <p id="prompt">Extend expense creation in the supplied SplitBill backend. Preserve equal splits for requests without a <code>percentages</code> field.</p>
+        <p class="source">Excerpt from <code id="source">tasks/T001/prompt.md</code>. The runner sends the full written spec to every attempt.</p>
+      </div>
+    </section>
+    <figure class="diagram">
+      <img src="benchmark-workflow.svg" width="760" height="681" alt="A plain-English task goes to six architecture workspaces. The runner records implementation tokens and test tokens separately, adds them, then prepares a batch report for a reviewed GitHub pull request. Independent tests use zero model tokens when they run.">
+    </figure>
+  </main>
+  <script>
+    const tasks = {
+      T001: {
+        request: 'Try percentage-based expense splits',
+        prompt: 'Extend expense creation in the supplied SplitBill backend. Preserve equal splits for requests without a percentages field.'
+      },
+      T007: {
+        request: 'Try expense editing and reversal',
+        prompt: 'Add a full replacement endpoint at PUT /groups/{groupId}/expenses/{expenseId}. It accepts the same payload as baseline expense creation.'
+      },
+      T015: {
+        request: 'Try duplicate expense prevention',
+        prompt: 'Make POST /groups/{groupId}/expenses reject duplicates with 409.'
+      }
+    };
+
+    const select = document.getElementById('task');
+    select.addEventListener('change', () => {
+      const id = select.value;
+      const task = tasks[id];
+      document.getElementById('request').textContent = '“' + task.request + ' on all six architectures.”';
+      document.getElementById('selector').textContent = '--task ' + id;
+      document.getElementById('prompt').textContent = task.prompt;
+      document.getElementById('source').textContent = 'tasks/' + id + '/prompt.md';
+    });
+  </script>
+</body>
+</html>

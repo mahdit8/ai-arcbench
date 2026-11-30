@@ -1,4 +1,4 @@
-import { deepEqual, equal, ok, rejects } from 'node:assert/strict';
+import { deepEqual, equal, match, ok, rejects } from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -53,6 +53,12 @@ test('root startup serves every backend through the web UI and shuts them down',
   }
 
   ok((await (await get('/')).text()).includes('SplitBill'));
+  const guide = await get('/benchmark-workflow.html');
+  match(guide.headers.get('content-type') ?? '', /^text\/html/);
+  match(await guide.text(), /id="task"[\s\S]*src="benchmark-workflow\.svg"/);
+  const diagram = await get('/benchmark-workflow.svg');
+  match(diagram.headers.get('content-type') ?? '', /^image\/svg\+xml/);
+  await diagram.arrayBuffer();
   deepEqual(await (await get('/api/profiles')).json(), profiles.map(({ id, label }) => ({ id, label })));
   await Promise.all(profiles.map(async ({ id }) => {
     deepEqual(await (await get('/api/' + id + '/health')).json(), { status: 'ok', architecture: id });
