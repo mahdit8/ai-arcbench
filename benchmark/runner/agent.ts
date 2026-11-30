@@ -1,11 +1,11 @@
 import type { Metrics } from '../schemas/run.ts';
 
 export type AgentMeasurements = Pick<Metrics, 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens' |
-  'costUsd' | 'apiMs' | 'turns' | 'toolCalls'>;
+  'costUsd' | 'apiMs' | 'turns' | 'toolCalls' | 'permissionModeObserved' | 'permissionDenials'>;
 
 export const emptyMeasurements: AgentMeasurements = {
   inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null,
-  costUsd: null, apiMs: null, turns: null, toolCalls: null
+  costUsd: null, apiMs: null, turns: null, toolCalls: null, permissionModeObserved: null, permissionDenials: null
 };
 
 export const modelIdentifier = /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}$/;
@@ -34,5 +34,5 @@ export type AgentSession = {
 };
 
 export type AgentAdapter = {
-  prepare(image?: string): Promise<AgentSession>;
+  prepare(): Promise<AgentSession>;
 };

@@ -2,7 +2,6 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync,
 import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { deepStrictEqual } from 'node:assert';
 import { assertSubmissionPath, fileNames, handlePattern, readArtifacts, repositoryRoot,
   validateArtifacts, verifyPatch, type ArtifactSource, type Run } from './artifacts.ts';
 import { git } from '../runner/workspace.ts';
@@ -10,7 +9,6 @@ import { batchFileNames, batchFiles, type BatchSource } from '../batches/files.t
 import { batchFolder, githubPrBody, runFolder } from '../batches/report.ts';
 import { parseBatch, readBatch, validateBatch, type ReferencedRun } from '../batches/validate.ts';
 import { sha256 } from '../runner/task.ts';
-import { requireImage } from '../runner/docker.ts';
 
 function uniqueId(runIds: Set<string>, id: string) {
   if (runIds.has(id)) throw new Error('A run ID is already registered.');
@@ -187,15 +185,14 @@ export function prepareBatch(repo: string, input: ReturnType<typeof localBatch>,
   }
 }
 
-async function main() {
+function main() {
   const { values: flags } = parseArgs({ options: {
     run: { type: 'string' }, batch: { type: 'string' }, prepare: { type: 'string' }, base: { type: 'string' }, head: { type: 'string' },
-    'evaluator-image': { type: 'string' },
     'pr-body': { type: 'string' }, 'head-repo': { type: 'string' }, 'head-sha': { type: 'string' }
   } });
   const repo = repositoryRoot;
   if (flags['pr-body']) {
-    if (flags.run || flags.batch || flags.base || flags.head || flags.prepare || flags['evaluator-image']) {
+    if (flags.run || flags.batch || flags.base || flags.head || flags.prepare) {
       throw new Error('Use --pr-body separately from validation or preparation.');
     }
     const fork = flags['head-repo'];
@@ -218,20 +215,7 @@ async function main() {
   const batch = flags.batch && localBatch(repo, resolve(flags.batch));
   const runs = batch ? batch.runs.map(({ run }) => run) : files ? [validateArtifacts(repo, files)] :
     flags.base && flags.head ? runsFromRef(repo, flags.base, flags.head) : localRuns(repo);
-  const image = flags['evaluator-image'];
-  if (image) await requireImage(image);
-  let reruns = 0;
-  for (const run of runs) {
-    const verified = await verifyPatch(repo, run, image);
-    if (!verified) continue;
-    const { acceptance: checkedAcceptance, architecture: checkedArchitecture, baseline: checkedBaseline } = verified;
-    if ([checkedAcceptance, checkedArchitecture, checkedBaseline].includes('error')) throw new Error('Trusted evaluator did not complete.');
-    if (!Object.values(run.tests).includes('skipped')) {
-      const { acceptance, architecture, baseline } = run.tests;
-      deepStrictEqual({ acceptance: checkedAcceptance, architecture: checkedArchitecture, baseline: checkedBaseline }, { acceptance, architecture, baseline }, 'Trusted evaluation disagreed with submitted test results.');
-    }
-    reruns++;
-  }
+  for (const run of runs) verifyPatch(repo, run);
 
   if (prepared && batch) console.log('Prepared ' + prepareBatch(repo, batch, prepared));
   if (prepared && files) {
@@ -252,12 +236,14 @@ async function main() {
       rmSync(pending, { recursive: true, force: true });
     }
   }
-  console.log('Validated ' + runs.length + ' run(s). Re-evaluated ' + reruns + ' patch(es).');
+  console.log('Validated ' + runs.length + ' run(s).');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch(error => {
+  try {
+    main();
+  } catch (error) {
     console.error(error instanceof Error ? error.message : 'Validation failed.');
     process.exitCode = 1;
-  });
+  }
 }

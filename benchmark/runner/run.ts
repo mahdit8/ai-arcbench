@@ -13,13 +13,12 @@ import type { Run } from '../validators/artifacts.ts';
 import { evaluatorTokens } from '../reporters/tokens.ts';
 import { writeBatch } from '../batches/files.ts';
 import { writeArtifacts } from './artifacts.ts';
-import { requireImage } from './docker.ts';
 import { evaluate, skipped } from './evaluator.ts';
 import { loadTask, sha256 } from './task.ts';
 import { git, workspace } from './workspace.ts';
 import { schedule } from './schedule.ts';
 
-const runnerVersion = '0.4.1';
+const runnerVersion = '0.5.0';
 const repo = resolve('.');
 
 const options = {
@@ -27,8 +26,7 @@ const options = {
   task: { type: 'string', default: 'T001' }, architecture: { type: 'string', default: 'all' },
   repeat: { type: 'string', default: '1' }, seed: { type: 'string', default: 'arcbench-v1' },
   output: { type: 'string', default: '.runs' }, live: { type: 'boolean', default: false },
-  isolation: { type: 'string', default: 'local-workspace' }, 'list-agents': { type: 'boolean' },
-  'agent-image': { type: 'string' }, 'evaluator-image': { type: 'string' },
+  'list-agents': { type: 'boolean' },
   'contributor': { type: 'string' }, 'mock-reference': { type: 'boolean', default: false }
 } as const;
 
@@ -42,12 +40,7 @@ async function main() {
   const live = adapter !== undefined;
   if (args.agent !== 'mock' && !live) throw new Error('Unknown agent. Use --list-agents for available adapters.');
   if (args.live !== live) throw new Error('Model-backed agents require explicit --live opt-in.');
-  const isolationMode = args.isolation;
-  if (isolationMode !== 'local-workspace' && isolationMode !== 'container') throw new Error('Choose local-workspace or container.');
-  if (isolationMode === 'container' && !live) throw new Error('The mock runner uses local-workspace mode.');
-  if (isolationMode === 'local-workspace' && (args['agent-image'] || args['evaluator-image'])) {
-    throw new Error('Image options require --isolation container.');
-  }
+  const isolationMode = 'local-workspace' as const;
   const repeat = Number(args.repeat);
   if (!/^[a-zA-Z0-9_.-]{1,100}$/.test(args.seed) || !Number.isInteger(repeat) || repeat < 1 || repeat > 20) {
     throw new Error('Supply a short seed and a repeat count between 1 and 20.');
@@ -68,23 +61,15 @@ async function main() {
     throw new Error('Use a lowercase GitHub handle for --contributor.');
   }
   const model = args.model ?? (live ? '' : 'offline-fixture');
-  if (!/^[a-zA-Z0-9_.-]{1,100}$/.test(model)) throw new Error('Supply a model identifier.');
-  const agentImage = live ? args['agent-image'] : undefined;
-  const evaluatorImage = live ? args['evaluator-image'] : undefined;
+  if (!modelIdentifier.test(model)) throw new Error('Supply a model identifier.');
   const design = schedule(tasks, architectures, repeat, args.seed);
 
   if (live && git(repo, ['status', '--porcelain']).trim()) throw new Error('Commit local evaluator changes before a live run.');
-  if (isolationMode === 'container') {
-    if (!agentImage || !evaluatorImage) throw new Error('Container mode requires both pinned image IDs.');
-    await requireImage(agentImage);
-    await requireImage(evaluatorImage);
-  }
-
-  const session = await adapter?.prepare(agentImage);
+  const session = await adapter?.prepare();
   const agentVersion = session?.version ?? runnerVersion;
   const evaluatorRevision = git(repo, ['rev-parse', 'HEAD']).trim();
   const settingsSha256 = sha256(JSON.stringify(session
-    ? { ...session.settings, agentVersion, provider: session.provider, isolationMode, agentImage, evaluatorImage }
+    ? { ...session.settings, agentVersion, provider: session.provider, isolationMode }
     : { mockReference: args['mock-reference'] }));
   const batch: Batch = {
     schemaVersion: 1, batchId: randomUUID(), contributor: null, startedAt: new Date().toISOString(),
@@ -144,7 +129,7 @@ async function main() {
           tests.scope = 'failed';
         }
         if (tests.scope === 'passed' && !cancellation.signal.aborted) {
-          tests = { ...await evaluate(repo, job.root, profile, task.id, id, evaluatorImage), scope: 'passed' };
+          tests = { ...await evaluate(repo, job.root, profile, task.id), scope: 'passed' };
         }
       } finally {
         job.close();
@@ -172,7 +157,7 @@ async function main() {
       settingsSha256, docsCondition: 'none', seed: args.seed, order, repetition, startedAt,
       finishedAt: new Date().toISOString(), timeoutMs: task.timeoutMs,
       platform: [platform(), arch(), release(), process.version].join(' '),
-      isolationMode, evaluationImage: evaluatorImage ?? null, agentImage: agentImage ?? null,
+      isolationMode,
       synthetic: !live, evidence: live ? 'community-submitted' : 'synthetic'
     };
     const run = writeArtifacts(outputRoot, manifest, metrics, tests, patch);

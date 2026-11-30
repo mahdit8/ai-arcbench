@@ -30,16 +30,9 @@ jobs:
           [[ "$PR_NUMBER" =~ ^[0-9]+$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
           git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
           test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
-      - name: Validate proposed artifacts with the base evaluator
+      - name: Validate proposed artifacts with the base validator
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          EVALUATOR_IMAGE: ${{ vars.ARCBENCH_EVALUATOR_IMAGE }}
         run: |
           npm run submissions -- --base "$BASE_SHA" --head "$HEAD_SHA"
-          if [[ -n "$EVALUATOR_IMAGE" ]]; then
-            [[ "$EVALUATOR_IMAGE" =~ ^(docker.io/library/)?node@sha256:[0-9a-f]{64}$ ]]
-            docker pull "$EVALUATOR_IMAGE"
-            image_id="$(docker image inspect --format '{{.Id}}' "$EVALUATOR_IMAGE")"
-            npm run submissions -- --base "$BASE_SHA" --head "$HEAD_SHA" --evaluator-image "$image_id"
-          fi

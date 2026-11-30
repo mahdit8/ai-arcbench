@@ -8,15 +8,17 @@ const pretty = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 export const artifactNames = ['metrics.json', 'test-results.json', 'changes.patch', 'summary.md', 'telemetry.jsonl'] as const;
 
 export function summaryText(manifest: Omit<Manifest, 'artifactHashes'>, metrics: Metrics, tests: TestResults) {
-  const isolation = manifest.isolationMode === 'container'
-    ? ['Isolation container. The agent container has provider network access.']
-    : manifest.isolationMode === 'local-workspace'
-      ? ['Isolation local-workspace. Directory separation does not restrict the agent’s host OS access.']
-      : [];
+  const isolation = manifest.isolationMode
+    ? ['Isolation local-workspace. Directory separation does not restrict the agent’s host OS access.']
+    : [];
   const usage = metrics.testTokens === undefined ? [] : [
     '', '| Implementation tokens | Test tokens | Combined tokens |',
     '| ---: | ---: | ---: |',
     '| ' + Object.values(tokenBreakdown(metrics, tests)).map(value => value ?? 'N/A').join(' | ') + ' |', ''
+  ];
+  const permissionEvidence = metrics.permissionModeObserved === undefined && metrics.permissionDenials === undefined ? [] : [
+    'Permission mode reported by the CLI: ' + (metrics.permissionModeObserved ?? 'unknown') +
+      '. Reported permission denials: ' + (metrics.permissionDenials ?? 'unknown') + '.'
   ];
   const report = manifest.batchId ? [
     'Feature ' + manifest.taskTitle + '. Scope is the selected backend’s TypeScript. Acceptance details are in the frozen task.',
@@ -28,7 +30,7 @@ export function summaryText(manifest: Omit<Manifest, 'artifactHashes'>, metrics:
     '| ---: | ---: | ---: | ---: | ---: |',
     '| ' + [metrics.inputTokens, metrics.outputTokens, metrics.cacheReadTokens, metrics.cacheWriteTokens, metrics.wallMs]
       .map(value => value ?? 'N/A').join(' | ') + ' |', '',
-    ...usage, '[Patch](changes.patch) · [Test evidence](test-results.json) · [Run metadata](manifest.json)',
+    ...usage, ...permissionEvidence, '[Patch](changes.patch) · [Test evidence](test-results.json) · [Run metadata](manifest.json)',
     metrics.unknownReason ?? ''
   ] : [];
   return [
@@ -41,9 +43,9 @@ export function summaryText(manifest: Omit<Manifest, 'artifactHashes'>, metrics:
 }
 
 export function telemetryText(manifest: Omit<Manifest, 'artifactHashes'>, metrics: Metrics) {
-  const { agentOutcome, wallMs, apiMs, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, turns, toolCalls } = metrics;
+  const { agentOutcome, wallMs, apiMs, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, turns, toolCalls, permissionModeObserved, permissionDenials } = metrics;
   return JSON.stringify({ type: 'result', agent: manifest.agent, agentOutcome, wallMs, apiMs, inputTokens,
-    outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, turns, toolCalls, modelsObserved: manifest.modelsObserved }) + '\n';
+    outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, turns, toolCalls, permissionModeObserved, permissionDenials, modelsObserved: manifest.modelsObserved }) + '\n';
 }
 
 export function writeArtifacts(output: string, manifest: Omit<Manifest, 'artifactHashes'>, metrics: Metrics, tests: TestResults, patch: string) {

@@ -39,7 +39,7 @@ export function validateBatch(repo: string, files: BatchSource, attempts: Refere
   const design = schedule(batch.tasks.map(id => ({ id })), batch.architectures, batch.repeat, batch.seed);
   if (batch.attempts.length !== design.length || (submitted && (!batch.contributor || batch.synthetic || !attempts.length)) ||
       (batch.mockReference && (!batch.synthetic || !batch.architectures.includes('simple-monolith'))) ||
-      batch.synthetic !== (batch.agent === 'mock') || (batch.synthetic && batch.isolationMode !== 'local-workspace')) {
+      batch.synthetic !== (batch.agent === 'mock')) {
     throw new Error('Batch status, contributor or expected run matrix is inconsistent.');
   }
   const startedAt = Date.parse(batch.startedAt);
@@ -69,7 +69,13 @@ export function validateBatch(repo: string, files: BatchSource, attempts: Refere
   if (known.size) throw new Error('Batch does not account for every supplied run.');
   const expected = batchFiles(repo, batch, attempts.map(attempt => attempt.run));
   for (const name of batchFileNames.slice(1)) {
-    if (files[name] !== expected[name]) throw new Error('Batch ' + name + ' does not match the generated report.');
+    // Preserve previously generated local reports by normalizing their former fixed guidance line.
+    const actual = files[name].split('\n').map(line =>
+      line.startsWith('Local mode separates workspace files') && sha256(line) === '25bb346750dd9996d80f7b4ce3ce3c0eab180ebe1111a9675fa83171d0e924e8'
+        ? 'Local mode separates workspace files and uses the participant’s host permissions.'
+        : line
+    ).join('\n');
+    if (actual !== expected[name]) throw new Error('Batch ' + name + ' does not match the generated report.');
   }
   return batch;
 }

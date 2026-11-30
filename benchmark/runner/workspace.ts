@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -38,8 +38,6 @@ export function rejectUnsafeTree(path: string, maxFiles = 250) {
 export function workspace(sourceRepo: string, baseline: string, profile: string) {
   if (!/^[a-z][a-z-]+$/.test(profile) || !/^[0-9a-f]{40}$/.test(baseline)) throw new Error('Invalid workspace selection.');
   const directory = mkdtempSync(join(realpathSync(tmpdir()), 'arcbench-run-'));
-  // The Docker guest user must be able to traverse the mounted source.
-  chmodSync(directory, 0o700);
   const root = join(directory, 'source');
   const metadata = join(directory, 'git');
   const localGit = (args: string[]) => git(root, ['--git-dir=' + metadata, '--work-tree=' + root, ...args]);

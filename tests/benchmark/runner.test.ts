@@ -11,23 +11,28 @@ import { workspace } from '../../benchmark/runner/workspace.ts';
 
 test('Claude telemetry retains cache counts and discards agent content', () => {
   const records = [
+    { type: 'system', subtype: 'init', permissionMode: 'default', cwd: 'discard this' },
     { type: 'assistant', message: { model: 'claude-example', content: [
       { type: 'text', text: 'discard this' }, { type: 'tool_use', id: 'same', input: { private: 'discard this' } },
       { type: 'tool_use', id: 'same' }
     ] } },
     { type: 'result', subtype: 'success', is_error: false, duration_api_ms: 25, num_turns: 2,
-      total_cost_usd: 0.012, usage: { input_tokens: 2, output_tokens: 9, cache_read_input_tokens: 10, cache_creation_input_tokens: 11 } }
+      total_cost_usd: 0.012, permission_denials: [{ tool_input: { private: 'discard this' } }], usage: { input_tokens: 2, output_tokens: 9, cache_read_input_tokens: 10, cache_creation_input_tokens: 11 } }
   ];
   const result = parseClaude(records.map(record => JSON.stringify(record)).join('\n'));
   deepEqual(result, {
     metrics: { inputTokens: 2, outputTokens: 9, cacheReadTokens: 10, cacheWriteTokens: 11,
-      costUsd: 0.012, apiMs: 25, turns: 2, toolCalls: 1 },
+      costUsd: 0.012, apiMs: 25, turns: 2, toolCalls: 1, permissionModeObserved: 'default', permissionDenials: 1 },
     models: ['claude-example'], outcome: 'completed'
   });
   equal(parseClaude('no JSON').metrics.inputTokens, null);
   equal(parseClaude('{"type":"result","subtype":"error_max_budget_usd"}').outcome, 'budget_exhausted');
   ok(!cliArgs('test').includes('--dangerously-skip-permissions'));
-  ok(!cliArgs('test').includes('--max-budget-usd'));
+  for (const flag of ['--max-budget-usd', '--permission-mode', '--permission-prompts', '--allowedTools']) {
+    ok(!cliArgs('test').includes(flag));
+  }
+  equal(parseClaude('no JSON').metrics.permissionModeObserved, null);
+  equal(parseClaude('no JSON').metrics.permissionDenials, null);
 });
 
 test('workspace contains one architecture, captures additions and rejects out-of-scope edits', () => {
@@ -59,7 +64,7 @@ test('bounded execution records timeouts and cancellation', async () => {
   equal(canceled.error, 'canceled');
 });
 
-test('the local adapter uses a fake CLI in a scoped workspace without Docker', async t => {
+test('the local adapter supports the older CLI in a scoped workspace without overriding permissions', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'arcbench-fake-agent-'));
   const candidate = workspace(resolve('.'), loadTask(resolve('.'), 'T001').baseline, 'layered');
   t.after(() => {
@@ -71,19 +76,21 @@ test('the local adapter uses a fake CLI in a scoped workspace without Docker', a
     '#!/usr/bin/env node',
     'const { existsSync, readFileSync, writeFileSync } = require("node:fs");',
     'const args = process.argv.slice(2);',
-    'if (args[0] === "--version") { console.log("9.8.7 (Claude Code)"); process.exit(0); }',
-    'if (args[0] === "--help") { console.log("--safe-mode --permission-prompts"); process.exit(0); }',
+    'if (args[0] === "--version") { console.log("2.1.185 (Claude Code)"); process.exit(0); }',
+    'if (args[0] === "--help") { console.log("--safe-mode --permission-mode --tools"); process.exit(0); }',
     'const model = args[args.indexOf("--model") + 1];',
     'if (model !== "fixture/family-v2:0" || args.includes("--bare") || !args.includes("--safe-mode") ||',
+    '    ["--permission-prompts","--permission-mode","--allowedTools","--dangerously-skip-permissions"].some(flag => args.includes(flag)) ||',
     '    !args.includes("--no-session-persistence") || readFileSync(0, "utf8") !== "Fixture prompt" ||',
     '    !existsSync("architectures/layered/server.ts") || existsSync("architectures/clean") || existsSync("tests")) process.exit(12);',
     'writeFileSync("architectures/layered/fixture.ts", "export const fixture = true;");',
+    'console.log(JSON.stringify({ type: "system", subtype: "init", permissionMode: "default" }));',
     'console.log(JSON.stringify({ type: "assistant", message: { model, content: [{ type: "tool_use", id: "fixture-use" }] } }));',
-    'console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, usage: { input_tokens: 80, output_tokens: 10 } }));',
+    'console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, permission_denials: [], usage: { input_tokens: 80, output_tokens: 10 } }));',
     ''
   ].join('\n'), { mode: 0o755 });
   const adapter = await claudeCode(executable).prepare();
-  equal(adapter.version, '9.8.7');
+  equal(adapter.version, '2.1.185');
   const result = await adapter.run({ model: 'fixture/family-v2:0', prompt: 'Fixture prompt', root: candidate.root,
     profile: 'layered', id: 'fixture', timeoutMs: 1000, signal: new AbortController().signal });
   equal(result.outcome, 'completed');
@@ -91,5 +98,7 @@ test('the local adapter uses a fake CLI in a scoped workspace without Docker', a
   equal(result.metrics.inputTokens, 80);
   equal(result.metrics.cacheReadTokens, null);
   equal(result.metrics.toolCalls, 1);
+  equal(result.metrics.permissionModeObserved, 'default');
+  equal(result.metrics.permissionDenials, 0);
   deepEqual(candidate.capture().paths, ['architectures/layered/fixture.ts']);
 });

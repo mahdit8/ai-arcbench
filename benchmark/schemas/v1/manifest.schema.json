@@ -27,8 +27,6 @@
     "finishedAt",
     "timeoutMs",
     "platform",
-    "evaluationImage",
-    "agentImage",
     "synthetic",
     "evidence",
     "artifactHashes"
@@ -150,26 +148,12 @@
       "pattern": "^[A-Za-z0-9_.-]{1,40} [A-Za-z0-9_.-]{1,40} [A-Za-z0-9_.-]{1,100} v[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
     "evaluationImage": {
-      "anyOf": [
-        {
-          "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
-        },
-        {
-          "type": "null"
-        }
-      ]
+      "const": null,
+      "description": "Optional null metadata from older local artifacts."
     },
     "agentImage": {
-      "anyOf": [
-        {
-          "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
-        },
-        {
-          "type": "null"
-        }
-      ]
+      "const": null,
+      "description": "Optional null metadata from older local artifacts."
     },
     "synthetic": {
       "type": "boolean"
@@ -214,10 +198,7 @@
       }
     },
     "isolationMode": {
-      "enum": [
-        "local-workspace",
-        "container"
-      ]
+      "const": "local-workspace"
     },
     "batchId": {
       "type": "string",

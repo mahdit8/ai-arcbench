@@ -39,13 +39,13 @@ NOR-23 freezes T001, T007 and T015 against the verified M2 baseline. A trusted H
 
 ### Runner and adapter
 
-NOR-24 implements fresh target workspaces, deterministic scheduling, patch capture, independent evaluation, failure records, and versioned token artifacts. The participant selects an adapter and model at run time. The model-backed Claude Code adapter defaults to the installed CLI and its existing sign-in. An offline executable fixture verifies the local invocation and parser. Live provider behavior and the optional container lane are unverified.
+NOR-24 implements fresh target workspaces, deterministic scheduling, patch capture, independent evaluation, failure records, and versioned token artifacts. The participant selects an adapter and model at run time. The model-backed Claude Code adapter defaults to the installed CLI and its existing sign-in. An offline executable fixture verifies the local invocation and parser. Live provider behavior remains unverified by project tests.
 
 Final framework verification passed `npm run check` and all 22 local tests, including the fake CLI and isolation metadata checks. The offline matrix produced the expected 18 acceptance rejections with passing baseline, architecture and scope checks, plus three passing reference attempts. All 21 artifacts validated and the results table stayed empty.
 
 ## M4 — Contributions and results
 
-NOR-25 adds versioned schemas, strict artifact and Git-blob validation, scope-limited patch application and a read-only submission CI workflow. NOR-26 adds deterministic aggregated JSON, CSV, Markdown and README reporting. The checked-in results are empty because only synthetic runs exist. The complete 19-test local suite passed, along with local validation of three real offline-run artifact bundles and both workflow YAML files. Hosted Actions and container patch re-evaluation are available as optional deployment checks. Local workspace mode does not change how untrusted patches are handled.
+NOR-25 adds versioned schemas, strict artifact and Git-blob validation, scope-limited patch application and a read-only submission CI workflow. NOR-26 adds deterministic aggregated JSON, CSV, Markdown and README reporting. The checked-in results are empty because only synthetic runs exist. The complete 19-test local suite passed, along with local validation of three real offline-run artifact bundles and both workflow YAML files. Hosted Actions checks submitted patches without executing them. Local evaluation is limited to the participant’s own or trusted code.
 
 ### Benchmark PR protocol (NOR-28)
 
@@ -53,7 +53,11 @@ The runner creates one batch index, full report and PR title/body from the sched
 
 The local suite passed 23 tests. The repeated two-architecture fixture produced four attempts with two reference successes, two baseline failures and unavailable model metrics. The six-architecture matrix produced 18 expected feature rejections. All 22 artifacts and their reports validated. A temporary Git fixture verified preparation and validation against a prospective PR's Git blobs, including reference, digest, scope and synthetic-data rejections. Both public indexes remained empty.
 
-Live provider behavior, hosted GitHub and the optional container execution path were outside this offline verification. Manual sessions are separate from the automatic submission path.
+Live provider behavior and hosted GitHub were outside this offline verification. Manual sessions are separate from the automatic submission path.
+
+### Local-only runner and Claude permissions
+
+Claude Code uses its own permissions. The runner records the CLI version, reported permission mode and denial count without auto-approval. An offline CLI fixture modeled version 2.1.185, all 23 tests passed, and the six-architecture offline batch validated. An existing local batch remained valid. The submission validator checks patches as data.
 
 ## M5 — Future owner-led experiments
 

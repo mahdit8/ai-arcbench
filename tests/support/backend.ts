@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { chown, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -14,8 +14,6 @@ export async function openBackend(root: string, profile: string) {
   await new Promise<void>((done, reject) => reservation.close(error => error ? reject(error) : done()));
 
   const directory = await mkdtemp(join(await realpath(tmpdir()), 'arcbench-evaluator-'));
-  const uid = process.env.ARCBENCH_EVALUATOR_UID === '10001' ? 10001 : undefined;
-  if (uid !== undefined) await chown(directory, uid, uid);
   const port = address.port;
   const origin = 'http://127.0.0.1:' + port;
   const entry = resolve(root, 'architectures', profile, 'server.ts');
@@ -34,7 +32,7 @@ export async function openBackend(root: string, profile: string) {
       '--permission', '--allow-fs-read=' + root.replace(/\/?$/, '/'),
       '--allow-fs-read=' + directory, '--allow-fs-write=' + directory, entry
     ], {
-      cwd: root, uid, gid: uid, env: { PORT: String(port), ARCBENCH_DATA_DIR: directory },
+      cwd: root, env: { PORT: String(port), ARCBENCH_DATA_DIR: directory },
       stdio: ['ignore', 'ignore', 'ignore']
     });
     let started = false;

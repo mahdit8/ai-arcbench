@@ -4,7 +4,6 @@ import { taskIds } from '../../tests/acceptance/suite.ts';
 import { loadTask } from '../runner/task.ts';
 import { schedule } from '../runner/schedule.ts';
 import type { Batch } from '../schemas/batch.ts';
-import { isolationFor } from '../schemas/run.ts';
 import type { Run } from '../validators/artifacts.ts';
 import { aggregate } from '../reporters/results.ts';
 import { tokenBreakdown } from '../reporters/tokens.ts';
@@ -21,12 +20,9 @@ export function batchFolder(batch: Batch) {
 
 function command(batch: Batch) {
   const mode = batch.synthetic ? '' : ' --live --model ' + batch.model;
-  const images = batch.isolationMode === 'container'
-    ? ' --isolation container --agent-image AGENT_LOCAL_ID --evaluator-image EVALUATOR_LOCAL_ID'
-    : '';
   const tasks = batch.tasks.length === taskIds.length ? 'all' : batch.tasks.join(',');
   const architectures = batch.architectures.length === profiles.length ? 'all' : batch.architectures.join(',');
-  return 'npm run benchmark -- --agent ' + batch.agent + mode + images + ' --task ' + tasks +
+  return 'npm run benchmark -- --agent ' + batch.agent + mode + ' --task ' + tasks +
     ' --architecture ' + architectures + ' --repeat ' + batch.repeat + ' --seed ' + batch.seed +
     (batch.mockReference ? ' --mock-reference' : '') + ' --output .runs/reproduce-' + batch.batchId;
 }
@@ -38,6 +34,7 @@ export function batchReport(repo: string, batch: Batch, runs: Run[]) {
     (batch.architectures.length === profiles.length ? 'all-architectures' : batch.architectures.join(',')) +
     ' | ' + batch.agent + '/' + batch.model + ' | ' + batch.batchId;
   const byRun = new Map(runs.map(run => [run.manifest.runId, run]));
+  const hasPermissionEvidence = runs.some(({ metrics }) => metrics.permissionModeObserved !== undefined || metrics.permissionDenials !== undefined);
   const splitUsage = runs.some(({ metrics }) => metrics.testTokens !== undefined);
   const usageHeader = splitUsage ? ' Implementation tokens | Test tokens | Combined tokens |' : '';
   const usageAlignment = splitUsage ? ' ---: | ---: | ---: |' : '';
@@ -88,6 +85,7 @@ export function batchReport(repo: string, batch: Batch, runs: Run[]) {
   for (const row of groups) {
     const median = splitUsage ? row.totalTokens : row.implementationTokens;
     lines.push('- ' + row.task + ' / ' + row.architecture + ' / ' + row.agent + ' / ' + row.model +
+      (hasPermissionEvidence ? ' / permission mode ' + (row.permissionModeObserved ?? 'unknown') : '') +
       '. n=' + row.attempts + ', passed=' + row.successes + ', failed=' + row.failures + ', timeouts=' + row.timeouts +
       '. Tokens median ' + show(median.median) + ' (Q1 ' + show(median.q1) + ', Q3 ' + show(median.q3) +
       '). Wall ms median ' + show(row.wallMs.median) + ' (Q1 ' + show(row.wallMs.q1) + ', Q3 ' + show(row.wallMs.q3) + ').');
@@ -100,7 +98,7 @@ export function batchReport(repo: string, batch: Batch, runs: Run[]) {
     batch.contributor
       ? 'Use the [Claude Code guide](' + posix.relative(batchFolder(batch), 'agents/claude-code/README.md') + ') for setup and authentication.'
       : 'Use agents/claude-code/README.md in the project for setup and authentication.',
-    'Local mode separates workspace files and uses the participant’s host permissions. Container mode uses distinct isolation and requires matching images.',
+    'Local mode separates workspace files and uses the participant’s host permissions.',
     'Passing test evidence covers the frozen checks. Provider telemetry is self-reported by the participant’s tooling.',
     '', '## Contributor checklist', '',
     '- [ ] Included all attempts and declared any unattempted slots.',

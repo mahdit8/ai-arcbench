@@ -6,12 +6,12 @@ Version 1. This is a future owner-led research protocol. Framework verification 
 
 Each of T001, T007 and T015 runs independently on Simple Monolith, Layered, Clean, Hexagonal, Vertical Slice and Modular Monolith. Three repetitions per task/profile produce 54 attempts. The task manifests pin the baseline and versions. Use seed `arcbench-pilot-v1`; the runner assigns a deterministic randomized order across all attempts. Simple Monolith is the reference for within-task, within-repetition comparisons. The repetition label is a pairing block, not a shared model random seed.
 
-Use one exact Claude model ID, one CLI version, fixed isolation mode and tool permissions, one evaluator revision and platform, no architecture documentation and no human fixes. Preserve all attempts and the original schedule. Record interruptions. If the protocol changes, record the deviation and analyze a separate group. The pilot must report provider failures and missing expected attempts, rather than replacing them informally.
+Use one exact Claude model ID, one CLI version, the same effective tool permissions, one evaluator revision and platform, no architecture documentation and no human fixes. Preserve all attempts and the original schedule. Record interruptions. If the protocol changes, record the deviation and analyze a separate group. The pilot must report provider failures and missing expected attempts, rather than replacing them informally.
 
 ## Preflight and authorization
 
 1. Execute the synthetic matrix locally and review the analysis. It should show 54 expected feature rejections with passing baseline, architecture and scope checks.
-2. Choose one isolation mode and keep it fixed. For the optional container mode, preflight trusted images on a reference patch and untouched baseline. Review the local workspace limitations if using standard local mode.
+2. Review the local workspace limits and verify the offline reference and baseline fixtures. Check recorded permission settings when comparing live attempts.
 3. Choose and record the exact model and follow the participant authentication instructions for your selected adapter.
 4. Keep pilot artifacts separate from community submissions and protect any privately retained evidence. Report deviations, missing metrics and cancellations. Review publication venue requirements before release.
 

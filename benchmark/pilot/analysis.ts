@@ -25,7 +25,7 @@ export function analyzePilot(runs: Run[], offline: boolean) {
     const m = run.manifest;
     return JSON.stringify([
       m.agent, m.agentVersion, m.modelRequested, m.baseline, m.evaluatorRevision, m.runnerVersion, m.docsCondition,
-      m.language, m.settingsSha256, m.platform, m.provider, isolationFor(m), m.agentImage, m.evaluationImage, m.timeoutMs, m.budgetUsd
+      m.language, m.settingsSha256, run.metrics.permissionModeObserved ?? null, m.platform, m.provider, isolationFor(m), m.timeoutMs, m.budgetUsd
     ]);
   };
   const expected = new Map(pilotSchedule.map(attempt =>

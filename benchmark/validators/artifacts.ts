@@ -5,9 +5,8 @@ import AjvModule from 'ajv';
 import { artifactNames, summaryText, telemetryText } from '../runner/artifacts.ts';
 import { loadTask, sha256 } from '../runner/task.ts';
 import { allowedPath, git, workspace } from '../runner/workspace.ts';
-import { checksPassed, evaluationOutcome, isolationFor, type Manifest, type Metrics, type TestResults } from '../schemas/run.ts';
+import { checksPassed, evaluationOutcome, type Manifest, type Metrics, type TestResults } from '../schemas/run.ts';
 import { evaluatorTokens } from '../reporters/tokens.ts';
-import { evaluate } from '../runner/evaluator.ts';
 
 const Ajv = AjvModule.default;
 const ajv = new Ajv({ ownProperties: true, strict: true });
@@ -55,11 +54,6 @@ export function validateArtifacts(repo: string, raw: ArtifactSource) {
   }
 
   const isLive = manifest.agent !== 'mock';
-  const container = isolationFor(manifest) === 'container';
-  assert(container
-    ? Boolean(manifest.evaluationImage && manifest.agentImage && isLive)
-    : manifest.evaluationImage === null && manifest.agentImage === null,
-  'Image identifiers must match the reported isolation mode.');
 
   for (const name of artifactNames) {
     assert(sha256(raw[name]) === manifest.artifactHashes[name], name + ' does not match its digest.');
@@ -133,39 +127,34 @@ export function readArtifacts(directory: string): ArtifactSource {
   })) as ArtifactSource;
 }
 
-export async function verifyPatch(repo: string, run: Run, evaluatorImage?: string) {
+export function verifyPatch(repo: string, run: Run) {
   const { manifest, metrics, tests, patch } = run;
   if (!patch) {
     assert(tests.scope !== 'passed' || (metrics.filesChanged === 0 &&
       (!manifest.batchId || (metrics.linesAdded === 0 && metrics.linesRemoved === 0))), 'Changed file count is inconsistent.');
-    if (!evaluatorImage) return null;
+    return;
   }
 
   const job = workspace(repo, manifest.baseline, manifest.architecture);
   try {
-    if (patch) {
-      const apply = (options: string[]) => {
-        try {
-          return git(job.root, ['apply', ...options, '-'], patch);
-        } catch {
-          throw new Error('Patch is malformed or does not apply to the pinned baseline.');
-        }
-      };
-      const paths = apply(['--numstat', '-z']).split('\0').filter(Boolean);
-      assert(paths.length && paths.every(line => {
-        const [added, removed, path, ...rest] = line.split('\t');
-        return /^\d+$/.test(added) && /^\d+$/.test(removed) && rest.length === 0 && allowedPath(path, manifest.architecture);
-      }), 'Patch paths are outside the declared scope.');
-      apply(['--check', '--whitespace=nowarn']);
-      apply(['--whitespace=nowarn']);
-      const captured = job.capture();
-      assert(captured.allowed && captured.paths.length === metrics.filesChanged, 'Applied patch conflicts with the recorded file count or scope.');
-      if (manifest.batchId) assert(captured.linesAdded === metrics.linesAdded && captured.linesRemoved === metrics.linesRemoved,
-        'Applied patch conflicts with the recorded line counts.');
-    }
-
-    if (!evaluatorImage || tests.scope !== 'passed') return null;
-    return await evaluate(repo, job.root, manifest.architecture, manifest.task, manifest.runId, evaluatorImage);
+    const apply = (options: string[]) => {
+      try {
+        return git(job.root, ['apply', ...options, '-'], patch);
+      } catch {
+        throw new Error('Patch is malformed or does not apply to the pinned baseline.');
+      }
+    };
+    const paths = apply(['--numstat', '-z']).split('\0').filter(Boolean);
+    assert(paths.length && paths.every(line => {
+      const [added, removed, path, ...rest] = line.split('\t');
+      return /^\d+$/.test(added) && /^\d+$/.test(removed) && rest.length === 0 && allowedPath(path, manifest.architecture);
+    }), 'Patch paths are outside the declared scope.');
+    apply(['--check', '--whitespace=nowarn']);
+    apply(['--whitespace=nowarn']);
+    const captured = job.capture();
+    assert(captured.allowed && captured.paths.length === metrics.filesChanged, 'Applied patch conflicts with the recorded file count or scope.');
+    if (manifest.batchId) assert(captured.linesAdded === metrics.linesAdded && captured.linesRemoved === metrics.linesRemoved,
+      'Applied patch conflicts with the recorded line counts.');
   } finally {
     job.close();
   }

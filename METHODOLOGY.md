@@ -22,4 +22,4 @@ Architectural profiles differ beyond their file organization, including size and
 
 See the [controlled pilot protocol](docs/PILOT_PROTOCOL.md) for the frozen schedule, analysis rules and offline rehearsal.
 
-Local workspace mode records the participant environment and uses temporary directories and separate test runs. It does not establish a security boundary. An optional container mode records its images and provides a different condition. Compare within the same isolation mode. All implementation verification uses regular tests or offline fixtures. Real experiments belong to participants.
+Local workspace mode records the participant environment and uses temporary directories and separate test runs. It does not establish a security boundary. Compare attempts with the same CLI version, reported permission mode and effective tool policies. Permission denials can affect both completion and token use. All implementation verification uses regular tests or offline fixtures. Real experiments belong to participants.

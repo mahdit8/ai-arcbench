@@ -39,7 +39,7 @@ gh pr create --title "$(cat "$prepared_batch/pr-title.txt")" --body-file .runs/p
 
 Review the selected base and head before submitting. Accepted runs and batch records are immutable. Synthetic runs stay out of PRs and public results. To inspect one attempt without staging it, use `npm run submissions -- --run RUN_DIRECTORY`.
 
-The CI job reads strings and Git blobs from the proposed revision while running code from the base revision. It verifies hashes, schema, path scope and patch applicability. With the repository's `ARCBENCH_EVALUATOR_IMAGE` variable set to a trusted Node digest, the same job reruns the patch evaluator in isolated containers. Test reproduction corroborates behavior. The provider telemetry remains self-reported.
+The CI job reads strings and Git blobs from the proposed revision while running code from the base revision. It verifies hashes, schema, path scope and patch applicability. Treat submitted test evidence and provider telemetry as self-reported. Proposed patches are checked as data. GitHub validation does not execute them.
 
 ## Architectures, tasks and adapters
 
