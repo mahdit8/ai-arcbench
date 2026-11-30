@@ -10,7 +10,7 @@ function attempt(order: number, success: boolean, wallMs: number): Run {
     manifest: {
       runId: 'sample-' + order, architecture: placement.profile, task: placement.task.id,
       order, repetition: placement.repetition, seed: pilot.seed, synthetic: false,
-      evaluatorRevision: 'modelled-evaluator', modelRequested: 'modelled-model', modelsObserved: ['modelled-model'], settingsSha256: 'fixed-settings'
+      taskVersion: '0.1.0', evaluatorRevision: 'modelled-evaluator', modelRequested: 'modelled-model', modelsObserved: ['modelled-model'], settingsSha256: 'fixed-settings'
     },
     tests: { acceptance: success ? 'passed' : 'failed', baseline: 'passed', architecture: 'passed', scope: 'passed' },
     metrics: { success, wallMs, inputTokens: wallMs * 10, outputTokens: 100, cacheReadTokens: 20, cacheWriteTokens: 10, costUsd: success ? wallMs / 100 : null, agentOutcome: success ? 'completed' : 'timeout' }
@@ -47,4 +47,5 @@ test('pilot rejects a duplicate, out-of-order or mixed configuration', () => {
   throws(() => analyzePilot([first, second], true), /unique/);
   throws(() => analyzePilot([first, { ...second, manifest: { ...second.manifest, order: 54 } }], false), /schedule/);
   throws(() => analyzePilot([first, { ...second, manifest: { ...second.manifest, settingsSha256: 'different' } }], false), /configuration/);
+  throws(() => analyzePilot([first, { ...second, manifest: { ...second.manifest, taskVersion: '0.2.0' } }], false), /configuration/);
 });

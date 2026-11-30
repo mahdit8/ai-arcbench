@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { artifactNames, writeArtifacts } from '../../benchmark/runner/artifacts.ts';
 import { git } from '../../benchmark/runner/workspace.ts';
-import { loadTask, sha256 } from '../../benchmark/runner/task.ts';
+import { latestTaskVersion, loadTask, originalTaskVersion, sha256 } from '../../benchmark/runner/task.ts';
 import { evaluationOutcome, type Manifest, type Metrics, type TestResults } from '../../benchmark/schemas/run.ts';
 import { readArtifacts, repositoryRoot, validateArtifacts, verifyPatch } from '../../benchmark/validators/artifacts.ts';
 import { localBatch, localRuns, prepareBatch, runsFromRef } from '../../benchmark/validators/submissions.ts';
@@ -87,6 +87,13 @@ test('submission validator checks artifacts, digests, scope and patch applicatio
   const badUsage = writeArtifacts(join(directory, 'bad-usage'), manifest(true),
     { ...metrics(true), testTokens: 0, success: false }, skipped, '');
   throws(() => validateArtifacts(repo, readArtifacts(badUsage)), /Test tokens do not match/);
+
+  const revised = loadTask(repo, 'T001', latestTaskVersion);
+  equal(revised.baseline, task.baseline);
+  equal(revised.promptHash === task.promptHash, false);
+  const wrongPrompt = writeArtifacts(join(directory, 'wrong-prompt'), { ...manifest(true), taskVersion: revised.version },
+    metrics(true), tests, patch);
+  throws(() => validateArtifacts(repo, readArtifacts(wrongPrompt)), /frozen task version/);
 });
 
 test('reports exclude synthetic data, preserve failed attempts and are stable', t => {
@@ -178,13 +185,14 @@ test('a complete batch prepares a single validated PR with every outcome and mis
     schemaVersion: 1, batchId: randomUUID(), contributor: null, startedAt: manifest(false).startedAt,
     agent: 'claude-code', model: manifest(false).modelRequested, isolationMode: 'local-workspace',
     synthetic: false, mockReference: false, architectures: ['simple-monolith', 'layered'], tasks: ['T001'],
-    repeat: 2, seed: 'fixture', attempts: []
+    taskVersion: latestTaskVersion, repeat: 2, seed: 'fixture', attempts: []
   };
   const output = join(scratch, 'offline-fixtures');
   const design = schedule([{ id: 'T001' }], batch.architectures, batch.repeat, batch.seed);
+  const revised = loadTask(trusted, 'T001', latestTaskVersion);
   const records = design.map(run => {
     const passed = run.profile === 'simple-monolith';
-    const measured = { ...metrics(false), inputTokens: passed ? 400 : null, costUsd: null,
+    const measured = { ...metrics(false), inputTokens: passed ? 400 : run.repetition === 1 ? 200 : null, costUsd: null,
       success: passed, testTokens: 0, filesChanged: 0, linesAdded: 0, linesRemoved: 0, requestCount: null,
       costSource: null, costCurrency: null, pricingDate: null,
       unknownReason: 'Absent from agent telemetry or unavailable for this outcome.' } as const;
@@ -194,6 +202,7 @@ test('a complete batch prepares a single validated PR with every outcome and mis
         architecture: success, baseline: success } } as const;
     const directory = writeArtifacts(output, {
       ...manifest(false), runId: randomUUID(), order: run.order, batchId: batch.batchId, contributor: null,
+      taskVersion: revised.version, promptSha256: revised.promptHash,
       taskTitle: task.title, framework: 'node-http', provider: 'fixture-provider', observedModelReason: null, repetition: run.repetition, architecture: run.profile, cpuCount: 4, memoryMiB: 1024
     }, measured, check, '');
     const files = readArtifacts(directory);
@@ -218,6 +227,8 @@ test('a complete batch prepares a single validated PR with every outcome and mis
   const changed = JSON.parse(original['manifest.json']);
   changed.attempts[0].manifestSha256 = '0'.repeat(64);
   throws(() => validateBatch(trusted, { ...original, 'manifest.json': JSON.stringify(changed) }, evidence), /digest/);
+  const mixed: Batch = { ...batch, taskVersion: originalTaskVersion };
+  throws(() => validateBatch(trusted, batchFiles(trusted, mixed, records), evidence), /batch slot/);
   throws(() => validateBatch(trusted, original, evidence.slice(1)), /reference/);
   const duplicate = JSON.parse(original['manifest.json']);
   duplicate.attempts[1].runId = duplicate.attempts[0].runId;
@@ -233,6 +244,8 @@ test('a complete batch prepares a single validated PR with every outcome and mis
   match(files['pr-title.txt'], /\[Benchmark\] T001/);
   match(files['pr-body.md'], /evaluation failed/);
   match(files['pr-body.md'], /Implementation tokens \| Test tokens \| Combined tokens/);
+  match(files['summary.md'], /passed=0, failed=2, timeouts=0\. Implementation tokens median 370 \(n=1/);
+  match(files['summary.md'], /--task-version 0\.2\.0/);
   match(files['summary.md'], /Token sums/);
   const linkedBody = githubPrBody(files['pr-body.md'], path, 'fixture-owner/fixture-repo', base);
   match(linkedBody, /https:\/\/github\.com\/fixture-owner\/fixture-repo\/blob\//);

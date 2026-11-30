@@ -4,7 +4,7 @@ Version 1. This is a future owner-led research protocol. Framework verification 
 
 ## Frozen design
 
-Each of T001, T007 and T015 runs independently on Simple Monolith, Layered, Clean, Hexagonal, Vertical Slice and Modular Monolith. Three repetitions per task/profile produce 54 attempts. The task manifests pin the baseline and versions. Use seed `arcbench-pilot-v1`; the runner assigns a deterministic randomized order across all attempts. Simple Monolith is the reference for within-task, within-repetition comparisons. The repetition label is a pairing block, not a shared model random seed.
+Each of T001, T007 and T015 runs independently on Simple Monolith, Layered, Clean, Hexagonal, Vertical Slice and Modular Monolith. Three repetitions per task/profile produce 54 attempts. The task manifests pin the baseline. Protocol v1 uses the original `0.1.0` prompts. Use seed `arcbench-pilot-v1`; the runner assigns a deterministic randomized order across all attempts. Simple Monolith is the reference for within-task, within-repetition comparisons. The repetition label is a pairing block, not a shared model random seed.
 
 Use one exact Claude model ID, one CLI version, the same effective tool permissions, one evaluator revision and platform, no architecture documentation and no human fixes. Preserve all attempts and the original schedule. Record interruptions. If the protocol changes, record the deviation and analyze a separate group. The pilot must report provider failures and missing expected attempts, rather than replacing them informally.
 
@@ -18,7 +18,7 @@ Use one exact Claude model ID, one CLI version, the same effective tool permissi
 Offline rehearsal:
 
 ```sh
-npm run benchmark -- --task all --architecture all --repeat 3 --seed arcbench-pilot-v1 --output .runs/pilot-offline
+npm run benchmark -- --task all --task-version 0.1.0 --architecture all --repeat 3 --seed arcbench-pilot-v1 --output .runs/pilot-offline
 npm run pilot:analyze -- --offline --input .runs/pilot-offline
 ```
 

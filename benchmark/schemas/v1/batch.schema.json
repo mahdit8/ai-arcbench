@@ -91,6 +91,9 @@
       "maxItems": 3,
       "uniqueItems": true
     },
+    "taskVersion": {
+      "enum": ["0.1.0", "0.2.0"]
+    },
     "repeat": {
       "type": "integer",
       "minimum": 1,

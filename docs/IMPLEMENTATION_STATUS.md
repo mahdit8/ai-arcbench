@@ -59,6 +59,12 @@ Live provider behavior and hosted GitHub were outside this offline verification.
 
 Claude Code uses its own permissions. The runner records the CLI version, reported permission mode and denial count without auto-approval. An offline CLI fixture modeled version 2.1.185, all 23 tests passed, and the six-architecture offline batch validated. An existing local batch remained valid. The submission validator checks patches as data.
 
+### Prompt revision and architecture comparison
+
+Task prompt version 0.2.0 clarifies inputs and edge cases for T001, T007 and T015. It is the default for new batches. Version 0.1.0 remains selectable. Both versions use the original baseline and acceptance checks. Run and batch validation checks that the revision and prompt digest match. The primary report statistic is median implementation tokens from all attempts with complete usage. Pass counts appear alongside usage.
+
+TypeScript checks and all 23 tests passed, including a failed attempt with recorded tokens and rejection of a mixed-version batch. The offline matrix validated 18 attempts across the six architectures. The reference fixture passed all three tasks under each prompt revision. A previously validated local batch also passed. Public results remain empty. Whether the new text improves the live pass rate awaits participant runs.
+
 ## M5 — Future owner-led experiments
 
 NOR-27 has a frozen 54-attempt schedule, related-work notes, a separate documentation experiment design and a pilot analyzer. The local rehearsal recorded all 54 expected task rejections with passing regression, architecture and scope checks. The analyzer verified the full schedule, 18 task/profile cells, and five matched comparisons. The final local suite passed all 21 tests.

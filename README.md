@@ -8,9 +8,9 @@ AI ArcBench measures how software architecture affects coding agents. SplitBill 
 
 Choose a task to preview the written instructions the agent receives. [Open the interactive guide after running `npm start`](http://127.0.0.1:4310/benchmark-workflow.html).
 
-Contributors can describe a feature in plain English. The runner selects the versioned task and sends its written spec to each fresh agent session. Use the same task, model, and settings when comparing architectures.
+Contributors select a [versioned task](tasks/README.md). The runner sends its plain-English spec to each fresh agent session. Keep the agent, model, settings and prompt version fixed when comparing architectures.
 
-The reports split **implementation tokens**, **test tokens**, and **combined tokens** for each architecture and attempt. The independent tests use **0 model tokens** when they run. The combined value is the sum of the two phases. It stays unavailable if either phase count is unavailable. Architecture-level sums include all attempts in the matched group and require complete counts.
+Compare median **implementation tokens** across all attempts with complete usage, including failed attempts. Pass rates sit alongside usage so readers can see where the feature was completed. Reports also show **test tokens** and **combined tokens**. The independent tests use **0 model tokens** when they run. The combined value is the sum of the two phases. It stays unavailable if either phase count is unavailable. Architecture-level sums require complete counts across the matched attempts.
 
 ## Run locally
 

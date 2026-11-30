@@ -20,7 +20,7 @@ When you choose to run an experiment, replace `EXACT_MODEL_ID` with your selecte
 
 ```sh
 npm run benchmark -- --agent claude-code --live --model EXACT_MODEL_ID \
-  --task T001 --architecture all --repeat 3 --seed t001-comparison \
+  --task T001 --task-version 0.2.0 --architecture all --repeat 3 --seed t001-comparison \
   --output .runs/t001-comparison
 ```
 
@@ -28,8 +28,10 @@ Use one architecture slug, a comma-separated list, or `all`. Task selection also
 
 Each run has a manifest, metrics, test evidence, patch, sanitized telemetry and summary. The batch records the planned matrix and links every run. Unavailable metrics appear as `null` or N/A. Use local mode for your own work. Its directory separation is not a sandbox. [Runtime and isolation](../benchmark/README.md)
 
+Hold the agent, exact model, tool settings and task prompt version fixed across architectures. The default is `0.2.0`. To replay the original prompt, use `--task-version 0.1.0` and keep that batch separate. Use implementation token statistics from all measured attempts for the architecture comparison. Consult pass counts to see which attempts completed the feature. [Task prompts](../tasks/README.md)
+
 ## Orchestrator prompt to copy
 
-> Read docs/BENCHMARK_PARTICIPANT.md, CONTRIBUTING.md and the selected adapter guide. Use the task IDs, architecture slugs, exact model, repeat count and seed I supply. Use the offline example unless I explicitly ask for a real run. Execute the benchmark runner from the project root. Its measured agent receives only the frozen task prompt and selected backend workspace. Read the batch report, account for all failed or missing attempts, and run the submission validator. For an authorized real batch, prepare local submission files and a reviewable PR title and body using the commands in CONTRIBUTING.md. Report any unavailable metrics. Leave the branch unpushed and the PR unopened unless I explicitly ask you to publish them.
+> Read docs/BENCHMARK_PARTICIPANT.md, CONTRIBUTING.md and the selected adapter guide. Use the task IDs, task version, architecture slugs, exact model, repeat count and seed I supply. Use the offline example unless I explicitly ask for a real run. Execute the benchmark runner from the project root. Its measured agent receives only the frozen task prompt and selected backend workspace. Read the batch report, account for all failed or missing attempts, and run the submission validator. For an authorized real batch, prepare local submission files and a reviewable PR title and body using the commands in CONTRIBUTING.md. Report any unavailable metrics. Leave the branch unpushed and the PR unopened unless I explicitly ask you to publish them.
 
 Manually orchestrated experiments must be identified as human/manual. The automatic submission path covers recorded adapter runs. If you run an agent manually, keep it separate and treat unsupported metrics as unknown. Agent self-estimates are not measured telemetry.

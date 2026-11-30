@@ -61,9 +61,9 @@ export function validateArtifacts(repo: string, raw: ArtifactSource) {
   assert(summaryText(manifest, metrics, tests) === raw['summary.md'], 'Summary is not the canonical generated text.');
   assert(telemetryText(manifest, metrics) === raw['telemetry.jsonl'], 'Telemetry includes unsupported or inconsistent data.');
 
-  const task = loadTask(repo, manifest.task);
-  assert(manifest.baseline === task.baseline && manifest.taskVersion === task.version &&
-    manifest.promptSha256 === task.promptHash && manifest.timeoutMs === task.timeoutMs, 'Task metadata does not match the frozen baseline.');
+  const task = loadTask(repo, manifest.task, manifest.taskVersion);
+  assert(manifest.baseline === task.baseline && manifest.promptSha256 === task.promptHash &&
+    manifest.timeoutMs === task.timeoutMs, 'Task metadata does not match the frozen task version.');
   if (manifest.batchId) {
     assert(manifest.taskTitle === task.title && manifest.isolationMode && 'contributor' in manifest &&
       manifest.cpuCount !== undefined && manifest.memoryMiB !== undefined && manifest.framework === 'node-http' &&

@@ -1,4 +1,5 @@
 import type { TaskId } from '../../tests/acceptance/suite.ts';
+import type { TaskVersion } from '../runner/task.ts';
 import type { IsolationMode } from './run.ts';
 
 export type Batch = {
@@ -13,6 +14,7 @@ export type Batch = {
   mockReference: boolean;
   architectures: string[];
   tasks: TaskId[];
+  taskVersion?: TaskVersion;
   repeat: number;
   seed: string;
   attempts: {

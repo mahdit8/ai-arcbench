@@ -1,10 +1,10 @@
 # AI ArcBench methodology
 
-AI ArcBench measures coding-agent task performance across software architectures. The reference application is SplitBill. Compare equivalent baseline behavior using an identical TypeScript and Node stack, shared REST contract and independent tests.
+AI ArcBench measures how software architecture affects the tokens a coding agent consumes on the same feature request. The reference application is SplitBill. Its six backends share equivalent baseline behavior, a TypeScript and Node stack, a REST contract and independent tests.
 
 ## Run design
 
-A run starts from a pinned baseline with one target backend and the same prompt within each task version. The default docs condition exposes the code and the helper files it needs. Each attempt uses a fresh agent session, isolated data and an independent evaluator. Record model, CLI version, tools, prompt hash, image IDs, task, seed, order and environment. Run the schedule sequentially and keep timeouts, API failures and cancellations.
+A run starts from a pinned baseline with one target backend. Hold the agent, exact model, CLI version, effective permissions, task version and prompt hash fixed across architectures. The default docs condition exposes the code and the helper files it needs. Each attempt uses a fresh agent session, isolated data and an independent evaluator. Record model, CLI version, tools, prompt hash, task, seed, order and environment. Run the schedule sequentially and keep timeouts, API failures and cancellations.
 
 Success requires the selected model with a completed run, accepted scope, passing task acceptance, passing baseline regressions and passing implemented dependency checks. A passing patch is evidence about the specified behavior. Scope and dependency checks cover documented boundaries and cannot establish all aspects of code quality.
 
@@ -12,7 +12,9 @@ Success requires the selected model with a completed run, accepted scope, passin
 
 Track wall time independently. Record provider-reported API time, uncached input tokens, output tokens, cache reads, cache writes and USD estimates when available. Unknown values are null. Do not substitute zero or treat cost estimates as invoices. Preserve reported cache counts and disclose preexisting cache, any concurrency and interruptions.
 
-Compare token consumption across architectures within each task and exact model. Implementation tokens sum uncached input, output, cache reads and cache writes. The independent Node tests contribute zero model tokens when they run. Combined tokens add implementation and test counts per attempt. A combined count stays unknown when either count is unavailable. Architecture-level sums require a complete set of counts across the matched attempts. Report attempts and success rates alongside the token counts. For each matched configuration give observed counts, medians and quartiles for all attempts and separately for successful attempts. Timeouts are censored at the run cap. Keep their counts visible. Use paired blocks by task and repetition for controlled comparisons. Avoid treating failures as cheaper successful solutions.
+The primary comparison is median implementation tokens per architecture across all attempts with complete usage, including failed attempts and timeouts. Show the number of measured attempts and the quartiles. Implementation tokens sum uncached input, output, cache reads and cache writes. The independent Node tests contribute zero model tokens when they run. Combined tokens add implementation and test counts per attempt. A combined count stays unknown when either count is unavailable. Architecture-level sums require a complete set of counts across the matched attempts.
+
+Report pass rates and interruptions alongside token counts. Pass provides evidence that an attempt completed the requested feature under the frozen checks. If only one architecture passes, all measured attempts still show token consumption, and the successful-completion comparison has evidence for just that architecture. Use paired blocks by task and repetition for controlled comparisons. Keep the original and clarified prompt versions in separate groups because the input text itself contributes tokens.
 
 ## Evidence and interpretation
 

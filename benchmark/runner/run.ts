@@ -14,16 +14,17 @@ import { evaluatorTokens } from '../reporters/tokens.ts';
 import { writeBatch } from '../batches/files.ts';
 import { writeArtifacts } from './artifacts.ts';
 import { evaluate, skipped } from './evaluator.ts';
-import { loadTask, sha256 } from './task.ts';
+import { latestTaskVersion, loadTask, sha256 } from './task.ts';
 import { git, workspace } from './workspace.ts';
 import { schedule } from './schedule.ts';
 
-const runnerVersion = '0.5.0';
+const runnerVersion = '0.6.0';
 const repo = resolve('.');
 
 const options = {
   agent: { type: 'string', default: 'mock' }, model: { type: 'string' },
   task: { type: 'string', default: 'T001' }, architecture: { type: 'string', default: 'all' },
+  'task-version': { type: 'string', default: latestTaskVersion },
   repeat: { type: 'string', default: '1' }, seed: { type: 'string', default: 'arcbench-v1' },
   output: { type: 'string', default: '.runs' }, live: { type: 'boolean', default: false },
   'list-agents': { type: 'boolean' },
@@ -53,7 +54,7 @@ async function main() {
       !architectures.every(id => profiles.some(profile => profile.id === id))) {
     throw new Error('Select unique task IDs and architecture slugs.');
   }
-  const tasks = taskSelection.map(id => loadTask(repo, id));
+  const tasks = taskSelection.map(id => loadTask(repo, id, args['task-version']));
   if (args['mock-reference'] && (live || !architectures.includes('simple-monolith'))) {
     throw new Error('The reference fixture requires selecting the simple monolith in mock mode.');
   }
@@ -74,7 +75,7 @@ async function main() {
   const batch: Batch = {
     schemaVersion: 1, batchId: randomUUID(), contributor: null, startedAt: new Date().toISOString(),
     agent: args.agent, model, isolationMode, synthetic: !live, mockReference: Boolean(args['mock-reference']),
-    architectures, tasks: tasks.map(task => task.id), repeat, seed: args.seed, attempts: []
+    architectures, tasks: tasks.map(task => task.id), taskVersion: tasks[0].version, repeat, seed: args.seed, attempts: []
   };
   const runRecords: Run[] = [];
   const outputRoot = resolve(args.output);

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import AjvModule from 'ajv';
 import { batchFileNames, batchFiles, type BatchSource } from './files.ts';
 import { schedule } from '../runner/schedule.ts';
-import { sha256 } from '../runner/task.ts';
+import { originalTaskVersion, sha256 } from '../runner/task.ts';
 import type { Batch } from '../schemas/batch.ts';
 import { isolationFor } from '../schemas/run.ts';
 import { restrictedText, type Run } from '../validators/artifacts.ts';
@@ -36,6 +36,7 @@ export function readBatch(path: string): BatchSource {
 
 export function validateBatch(repo: string, files: BatchSource, attempts: ReferencedRun[], submitted = false) {
   const batch = parseBatch(files['manifest.json']);
+  const taskVersion = batch.taskVersion ?? originalTaskVersion;
   const design = schedule(batch.tasks.map(id => ({ id })), batch.architectures, batch.repeat, batch.seed);
   if (batch.attempts.length !== design.length || (submitted && (!batch.contributor || batch.synthetic || !attempts.length)) ||
       (batch.mockReference && (!batch.synthetic || !batch.architectures.includes('simple-monolith'))) ||
@@ -61,7 +62,7 @@ export function validateBatch(repo: string, files: BatchSource, attempts: Refere
     known.delete(record.runId);
     const m = attempt.run.manifest;
     if (sha256(attempt.rawManifest) !== record.manifestSha256) throw new Error('Batch run manifest digest does not match.');
-    if (m.batchId !== batch.batchId || m.task !== slot.task.id || m.architecture !== slot.profile || m.order !== slot.order ||
+    if (m.batchId !== batch.batchId || m.task !== slot.task.id || m.taskVersion !== taskVersion || m.architecture !== slot.profile || m.order !== slot.order ||
         m.repetition !== slot.repetition || m.seed !== batch.seed || m.agent !== batch.agent || m.modelRequested !== batch.model ||
         m.synthetic !== batch.synthetic || isolationFor(m) !== batch.isolationMode || Date.parse(m.startedAt) < startedAt ||
         (submitted && m.contributor !== batch.contributor)) throw new Error('Run metadata does not match its batch slot.');

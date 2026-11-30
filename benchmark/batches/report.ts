@@ -23,12 +23,13 @@ function command(batch: Batch) {
   const tasks = batch.tasks.length === taskIds.length ? 'all' : batch.tasks.join(',');
   const architectures = batch.architectures.length === profiles.length ? 'all' : batch.architectures.join(',');
   return 'npm run benchmark -- --agent ' + batch.agent + mode + ' --task ' + tasks +
+    (batch.taskVersion ? ' --task-version ' + batch.taskVersion : '') +
     ' --architecture ' + architectures + ' --repeat ' + batch.repeat + ' --seed ' + batch.seed +
     (batch.mockReference ? ' --mock-reference' : '') + ' --output .runs/reproduce-' + batch.batchId;
 }
 
 export function batchReport(repo: string, batch: Batch, runs: Run[]) {
-  const tasks = batch.tasks.map(id => loadTask(repo, id));
+  const tasks = batch.tasks.map(id => loadTask(repo, id, batch.taskVersion));
   const expected = schedule(tasks, batch.architectures, batch.repeat, batch.seed);
   const title = '[Benchmark] ' + (tasks.length === 1 ? tasks[0].id : 'batch') + ' | ' +
     (batch.architectures.length === profiles.length ? 'all-architectures' : batch.architectures.join(',')) +
@@ -81,15 +82,21 @@ export function batchReport(repo: string, batch: Batch, runs: Run[]) {
     ...[...new Set(runs.map(run => run.metrics.unknownReason).filter(Boolean))].sort().map(reason => '- ' + reason));
   // Reuse the public grouping rules while retaining synthetic observations only in this private fixture report.
   const groups = aggregate(runs, true);
+  if (batch.taskVersion) lines.push('Implementation token statistics include all attempts with complete usage, regardless of task outcome.');
   if (splitUsage) lines.push('The independent evaluator uses zero model tokens when it runs. A sum is N/A if any constituent count is unavailable.');
   for (const row of groups) {
-    const median = splitUsage ? row.totalTokens : row.implementationTokens;
+    const median = splitUsage && !batch.taskVersion ? row.totalTokens : row.implementationTokens;
     lines.push('- ' + row.task + ' / ' + row.architecture + ' / ' + row.agent + ' / ' + row.model +
       (hasPermissionEvidence ? ' / permission mode ' + (row.permissionModeObserved ?? 'unknown') : '') +
       '. n=' + row.attempts + ', passed=' + row.successes + ', failed=' + row.failures + ', timeouts=' + row.timeouts +
-      '. Tokens median ' + show(median.median) + ' (Q1 ' + show(median.q1) + ', Q3 ' + show(median.q3) +
+      (batch.taskVersion ? '. Implementation tokens median ' : '. Tokens median ') + show(median.median) +
+      (batch.taskVersion ? ' (n=' + median.n + ', Q1 ' : ' (Q1 ') + show(median.q1) + ', Q3 ' + show(median.q3) +
       '). Wall ms median ' + show(row.wallMs.median) + ' (Q1 ' + show(row.wallMs.q1) + ', Q3 ' + show(row.wallMs.q3) + ').');
     if (splitUsage) {
+      if (batch.taskVersion) {
+        lines.push('  - Test tokens median ' + show(row.testTokens.median) + ' (n=' + row.testTokens.n +
+          '). Combined tokens median ' + show(row.totalTokens.median) + ' (n=' + row.totalTokens.n + ').');
+      }
       lines.push('  - Token sums · implementation ' + show(row.implementationTokenSum) + ', tests ' +
         show(row.testTokenSum) + ', combined ' + show(row.combinedTokenSum) + '.');
     }

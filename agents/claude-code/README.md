@@ -16,7 +16,7 @@ Replace `EXACT_MODEL_ID` with your selected model identifier. The following star
 
 ```sh
 npm run benchmark -- --agent claude-code --live --model EXACT_MODEL_ID \
-  --task T001 --architecture all --repeat 3 --seed my-t001-comparison \
+  --task T001 --task-version 0.2.0 --architecture all --repeat 3 --seed my-t001-comparison \
   --output .runs/my-t001-comparison
 ```
 
