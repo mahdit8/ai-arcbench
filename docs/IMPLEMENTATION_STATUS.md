@@ -60,3 +60,34 @@ Live provider behavior, hosted GitHub and the optional container execution path 
 NOR-27 has a frozen 54-attempt schedule, related-work notes, a separate documentation experiment design and a pilot analyzer. The local rehearsal recorded all 54 expected task rejections with passing regression, architecture and scope checks. The analyzer verified the full schedule, 18 task/profile cells, and five matched comparisons. The final local suite passed all 21 tests.
 
 The owner will run real experiments later. Implementation verification uses regular software tests and deterministic offline fixtures. The results table is empty until real submissions are accepted.
+
+## First live run (2026-11-30)
+
+The first model-backed experiment ran T001 across all six architectures on an owner machine (Node 22.23.5, Claude Code CLI 2.1.185, claude.ai first-party sign-in, local-workspace isolation). It produced the first non-synthetic submission and a populated results table.
+
+### Environment fixes required before a live run
+
+- **Adapter vs. current CLI.** The CLI 2.1.185 removed `--permission-prompts`, which `agents/claude-code/adapter.ts` sent and required. Dropped the flag and relaxed the preflight to check `--permission-mode` instead. Every other adapter flag (`--safe-mode`, `--print`, `--output-format stream-json`, `--setting-sources`, `--strict-mcp-config`, `--no-session-persistence`, `--tools`, `--allowedTools`, `--model`) is supported unchanged.
+- **Baseline commit must be present.** The runner builds each workspace from the task's pinned `baselineCommit` via `git archive`; a shallow clone makes this fail as a silent `runner_error`. A full clone (or `git fetch --unshallow`) is required.
+- **Single-model telemetry.** The CLI invokes a background Haiku helper, so `modelsObserved` returned two models and `exactModel` failed every run. Setting `ANTHROPIC_SMALL_FAST_MODEL` to the requested model id collapses telemetry to one model. Pass exact ids (`claude-opus-4-8`, `claude-sonnet-4-6`), not aliases.
+
+A one-line diagnostic was added to the runner to log out-of-scope paths on a scope failure.
+
+### Commands and results
+
+```
+ANTHROPIC_SMALL_FAST_MODEL=claude-opus-4-8 npm run benchmark -- --agent claude-code --live \
+  --model claude-opus-4-8 --task T001 --architecture all --repeat 1 \
+  --seed t001-opus-run1 --output .runs/t001-opus-run1
+npm run submissions -- --batch .runs/t001-opus-run1/.batches/<id> --prepare mahdit83
+npm run results
+```
+
+Opus 4.8, one repetition per architecture. One attempt passed all four gates: **hexagonal** (259,008 tokens, $0.63, 18 turns). The other five completed but failed the **scope** gate — each edited the shared `specification/contract.ts` in addition to its in-scope backend file, which `allowedChanges` forbids. The reference patch implements T001 inside the backend alone, so staying in scope is achievable. A separate Sonnet 4.6 batch (single-model telemetry, `.runs/t001-sonnet-run2`) failed scope on all six for the same reason, with one 900 s timeout. The submission validator accepted all six Opus runs; `npm run results` wrote the first non-empty `results/` and README table from `submissions/2026/mahdit83/`.
+
+### Caveats and remaining work
+
+- One repetition per cell: high variance, not a claim-grade result. Repeat at least three times before drawing conclusions.
+- Scope failures short-circuit before acceptance, so the token totals of failed runs measure rejected work, not matched same-task effort. Only the hexagonal pass reflects a completed, accepted implementation.
+- Provider telemetry is self-reported. Live authentication and provider responses remain unverified by the project.
+- Not yet published: the batch is prepared and committed locally only; pushing a fork and opening a submission PR is a separate, owner-authorized step. The Sonnet batch is not yet added to `submissions/`.
