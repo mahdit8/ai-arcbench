@@ -1,4 +1,539 @@
 {
   "schemaVersion": 1,
-  "rows": []
+  "rows": [
+    {
+      "task": "T001",
+      "taskVersion": "0.1.0",
+      "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
+      "architecture": "clean",
+      "language": "typescript",
+      "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+      "evaluatorRevision": "120dc8ac966e4a1e4a2917073d3e690a72933352",
+      "runnerVersion": "0.4.0",
+      "agent": "claude-code",
+      "agentVersion": "2.1.185",
+      "model": "claude-opus-4-8",
+      "settingsSha256": "29fb4f4d406518f51cffa08069495d9d7d7a18d73fa633c4642d8ae50464a1b7",
+      "docsCondition": "none",
+      "platform": "darwin arm64 25.6.0 v22.23.5",
+      "provider": "anthropic",
+      "isolationMode": "local-workspace",
+      "agentImage": null,
+      "evaluationImage": null,
+      "evidence": "community-submitted",
+      "attempts": 1,
+      "successes": 0,
+      "failures": 1,
+      "withoutExactModelEvidence": 0,
+      "successRate": 0,
+      "timeouts": 0,
+      "cancellations": 0,
+      "budgetExhaustions": 0,
+      "totalTokens": {
+        "n": 1,
+        "median": 133221,
+        "q1": 133221,
+        "q3": 133221
+      },
+      "successfulTotalTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "inputTokens": {
+        "n": 1,
+        "median": 25,
+        "q1": 25,
+        "q3": 25
+      },
+      "outputTokens": {
+        "n": 1,
+        "median": 6798,
+        "q1": 6798,
+        "q3": 6798
+      },
+      "cacheReadTokens": {
+        "n": 1,
+        "median": 112612,
+        "q1": 112612,
+        "q3": 112612
+      },
+      "cacheWriteTokens": {
+        "n": 1,
+        "median": 13786,
+        "q1": 13786,
+        "q3": 13786
+      },
+      "wallMs": {
+        "n": 1,
+        "median": 88158,
+        "q1": 88158,
+        "q3": 88158
+      },
+      "costUsd": {
+        "n": 1,
+        "median": 0.36983600000000005,
+        "q1": 0.36983600000000005,
+        "q3": 0.36983600000000005
+      },
+      "successfulWallMs": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulCostUsd": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      }
+    },
+    {
+      "task": "T001",
+      "taskVersion": "0.1.0",
+      "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
+      "architecture": "hexagonal",
+      "language": "typescript",
+      "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+      "evaluatorRevision": "120dc8ac966e4a1e4a2917073d3e690a72933352",
+      "runnerVersion": "0.4.0",
+      "agent": "claude-code",
+      "agentVersion": "2.1.185",
+      "model": "claude-opus-4-8",
+      "settingsSha256": "29fb4f4d406518f51cffa08069495d9d7d7a18d73fa633c4642d8ae50464a1b7",
+      "docsCondition": "none",
+      "platform": "darwin arm64 25.6.0 v22.23.5",
+      "provider": "anthropic",
+      "isolationMode": "local-workspace",
+      "agentImage": null,
+      "evaluationImage": null,
+      "evidence": "community-submitted",
+      "attempts": 1,
+      "successes": 1,
+      "failures": 0,
+      "withoutExactModelEvidence": 0,
+      "successRate": 1,
+      "timeouts": 0,
+      "cancellations": 0,
+      "budgetExhaustions": 0,
+      "totalTokens": {
+        "n": 1,
+        "median": 259008,
+        "q1": 259008,
+        "q3": 259008
+      },
+      "successfulTotalTokens": {
+        "n": 1,
+        "median": 259008,
+        "q1": 259008,
+        "q3": 259008
+      },
+      "inputTokens": {
+        "n": 1,
+        "median": 35,
+        "q1": 35,
+        "q3": 35
+      },
+      "outputTokens": {
+        "n": 1,
+        "median": 12366,
+        "q1": 12366,
+        "q3": 12366
+      },
+      "cacheReadTokens": {
+        "n": 1,
+        "median": 226372,
+        "q1": 226372,
+        "q3": 226372
+      },
+      "cacheWriteTokens": {
+        "n": 1,
+        "median": 20235,
+        "q1": 20235,
+        "q3": 20235
+      },
+      "wallMs": {
+        "n": 1,
+        "median": 154040,
+        "q1": 154040,
+        "q3": 154040
+      },
+      "costUsd": {
+        "n": 1,
+        "median": 0.630431,
+        "q1": 0.630431,
+        "q3": 0.630431
+      },
+      "successfulWallMs": {
+        "n": 1,
+        "median": 154040,
+        "q1": 154040,
+        "q3": 154040
+      },
+      "successfulCostUsd": {
+        "n": 1,
+        "median": 0.630431,
+        "q1": 0.630431,
+        "q3": 0.630431
+      }
+    },
+    {
+      "task": "T001",
+      "taskVersion": "0.1.0",
+      "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
+      "architecture": "layered",
+      "language": "typescript",
+      "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+      "evaluatorRevision": "120dc8ac966e4a1e4a2917073d3e690a72933352",
+      "runnerVersion": "0.4.0",
+      "agent": "claude-code",
+      "agentVersion": "2.1.185",
+      "model": "claude-opus-4-8",
+      "settingsSha256": "29fb4f4d406518f51cffa08069495d9d7d7a18d73fa633c4642d8ae50464a1b7",
+      "docsCondition": "none",
+      "platform": "darwin arm64 25.6.0 v22.23.5",
+      "provider": "anthropic",
+      "isolationMode": "local-workspace",
+      "agentImage": null,
+      "evaluationImage": null,
+      "evidence": "community-submitted",
+      "attempts": 1,
+      "successes": 0,
+      "failures": 1,
+      "withoutExactModelEvidence": 0,
+      "successRate": 0,
+      "timeouts": 0,
+      "cancellations": 0,
+      "budgetExhaustions": 0,
+      "totalTokens": {
+        "n": 1,
+        "median": 121759,
+        "q1": 121759,
+        "q3": 121759
+      },
+      "successfulTotalTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "inputTokens": {
+        "n": 1,
+        "median": 23,
+        "q1": 23,
+        "q3": 23
+      },
+      "outputTokens": {
+        "n": 1,
+        "median": 6870,
+        "q1": 6870,
+        "q3": 6870
+      },
+      "cacheReadTokens": {
+        "n": 1,
+        "median": 101883,
+        "q1": 101883,
+        "q3": 101883
+      },
+      "cacheWriteTokens": {
+        "n": 1,
+        "median": 12983,
+        "q1": 12983,
+        "q3": 12983
+      },
+      "wallMs": {
+        "n": 1,
+        "median": 85048,
+        "q1": 85048,
+        "q3": 85048
+      },
+      "costUsd": {
+        "n": 1,
+        "median": 0.35823150000000004,
+        "q1": 0.35823150000000004,
+        "q3": 0.35823150000000004
+      },
+      "successfulWallMs": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulCostUsd": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      }
+    },
+    {
+      "task": "T001",
+      "taskVersion": "0.1.0",
+      "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
+      "architecture": "modular-monolith",
+      "language": "typescript",
+      "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+      "evaluatorRevision": "120dc8ac966e4a1e4a2917073d3e690a72933352",
+      "runnerVersion": "0.4.0",
+      "agent": "claude-code",
+      "agentVersion": "2.1.185",
+      "model": "claude-opus-4-8",
+      "settingsSha256": "29fb4f4d406518f51cffa08069495d9d7d7a18d73fa633c4642d8ae50464a1b7",
+      "docsCondition": "none",
+      "platform": "darwin arm64 25.6.0 v22.23.5",
+      "provider": "anthropic",
+      "isolationMode": "local-workspace",
+      "agentImage": null,
+      "evaluationImage": null,
+      "evidence": "community-submitted",
+      "attempts": 1,
+      "successes": 0,
+      "failures": 1,
+      "withoutExactModelEvidence": 0,
+      "successRate": 0,
+      "timeouts": 0,
+      "cancellations": 0,
+      "budgetExhaustions": 0,
+      "totalTokens": {
+        "n": 1,
+        "median": 98316,
+        "q1": 98316,
+        "q3": 98316
+      },
+      "successfulTotalTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "inputTokens": {
+        "n": 1,
+        "median": 21,
+        "q1": 21,
+        "q3": 21
+      },
+      "outputTokens": {
+        "n": 1,
+        "median": 5419,
+        "q1": 5419,
+        "q3": 5419
+      },
+      "cacheReadTokens": {
+        "n": 1,
+        "median": 82773,
+        "q1": 82773,
+        "q3": 82773
+      },
+      "cacheWriteTokens": {
+        "n": 1,
+        "median": 10103,
+        "q1": 10103,
+        "q3": 10103
+      },
+      "wallMs": {
+        "n": 1,
+        "median": 70232,
+        "q1": 70232,
+        "q3": 70232
+      },
+      "costUsd": {
+        "n": 1,
+        "median": 0.28359149999999994,
+        "q1": 0.28359149999999994,
+        "q3": 0.28359149999999994
+      },
+      "successfulWallMs": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulCostUsd": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      }
+    },
+    {
+      "task": "T001",
+      "taskVersion": "0.1.0",
+      "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
+      "architecture": "simple-monolith",
+      "language": "typescript",
+      "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+      "evaluatorRevision": "120dc8ac966e4a1e4a2917073d3e690a72933352",
+      "runnerVersion": "0.4.0",
+      "agent": "claude-code",
+      "agentVersion": "2.1.185",
+      "model": "claude-opus-4-8",
+      "settingsSha256": "29fb4f4d406518f51cffa08069495d9d7d7a18d73fa633c4642d8ae50464a1b7",
+      "docsCondition": "none",
+      "platform": "darwin arm64 25.6.0 v22.23.5",
+      "provider": "anthropic",
+      "isolationMode": "local-workspace",
+      "agentImage": null,
+      "evaluationImage": null,
+      "evidence": "community-submitted",
+      "attempts": 1,
+      "successes": 0,
+      "failures": 1,
+      "withoutExactModelEvidence": 0,
+      "successRate": 0,
+      "timeouts": 0,
+      "cancellations": 0,
+      "budgetExhaustions": 0,
+      "totalTokens": {
+        "n": 1,
+        "median": 93085,
+        "q1": 93085,
+        "q3": 93085
+      },
+      "successfulTotalTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "inputTokens": {
+        "n": 1,
+        "median": 17,
+        "q1": 17,
+        "q3": 17
+      },
+      "outputTokens": {
+        "n": 1,
+        "median": 5631,
+        "q1": 5631,
+        "q3": 5631
+      },
+      "cacheReadTokens": {
+        "n": 1,
+        "median": 76715,
+        "q1": 76715,
+        "q3": 76715
+      },
+      "cacheWriteTokens": {
+        "n": 1,
+        "median": 10722,
+        "q1": 10722,
+        "q3": 10722
+      },
+      "wallMs": {
+        "n": 1,
+        "median": 70588,
+        "q1": 70588,
+        "q3": 70588
+      },
+      "costUsd": {
+        "n": 1,
+        "median": 0.29203250000000003,
+        "q1": 0.29203250000000003,
+        "q3": 0.29203250000000003
+      },
+      "successfulWallMs": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulCostUsd": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      }
+    },
+    {
+      "task": "T001",
+      "taskVersion": "0.1.0",
+      "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
+      "architecture": "vertical-slice",
+      "language": "typescript",
+      "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+      "evaluatorRevision": "120dc8ac966e4a1e4a2917073d3e690a72933352",
+      "runnerVersion": "0.4.0",
+      "agent": "claude-code",
+      "agentVersion": "2.1.185",
+      "model": "claude-opus-4-8",
+      "settingsSha256": "29fb4f4d406518f51cffa08069495d9d7d7a18d73fa633c4642d8ae50464a1b7",
+      "docsCondition": "none",
+      "platform": "darwin arm64 25.6.0 v22.23.5",
+      "provider": "anthropic",
+      "isolationMode": "local-workspace",
+      "agentImage": null,
+      "evaluationImage": null,
+      "evidence": "community-submitted",
+      "attempts": 1,
+      "successes": 0,
+      "failures": 1,
+      "withoutExactModelEvidence": 0,
+      "successRate": 0,
+      "timeouts": 0,
+      "cancellations": 0,
+      "budgetExhaustions": 0,
+      "totalTokens": {
+        "n": 1,
+        "median": 144788,
+        "q1": 144788,
+        "q3": 144788
+      },
+      "successfulTotalTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "inputTokens": {
+        "n": 1,
+        "median": 27,
+        "q1": 27,
+        "q3": 27
+      },
+      "outputTokens": {
+        "n": 1,
+        "median": 7236,
+        "q1": 7236,
+        "q3": 7236
+      },
+      "cacheReadTokens": {
+        "n": 1,
+        "median": 123235,
+        "q1": 123235,
+        "q3": 123235
+      },
+      "cacheWriteTokens": {
+        "n": 1,
+        "median": 14290,
+        "q1": 14290,
+        "q3": 14290
+      },
+      "wallMs": {
+        "n": 1,
+        "median": 91284,
+        "q1": 91284,
+        "q3": 91284
+      },
+      "costUsd": {
+        "n": 1,
+        "median": 0.3911475,
+        "q1": 0.3911475,
+        "q3": 0.3911475
+      },
+      "successfulWallMs": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulCostUsd": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      }
+    }
+  ]
 }
