@@ -94,6 +94,95 @@
       "task": "T001",
       "taskVersion": "0.1.0",
       "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
+      "architecture": "clean",
+      "language": "typescript",
+      "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+      "evaluatorRevision": "120dc8ac966e4a1e4a2917073d3e690a72933352",
+      "runnerVersion": "0.4.0",
+      "agent": "claude-code",
+      "agentVersion": "2.1.185",
+      "model": "claude-sonnet-4-6",
+      "settingsSha256": "29fb4f4d406518f51cffa08069495d9d7d7a18d73fa633c4642d8ae50464a1b7",
+      "docsCondition": "none",
+      "platform": "darwin arm64 25.6.0 v22.23.5",
+      "provider": "anthropic",
+      "isolationMode": "local-workspace",
+      "agentImage": null,
+      "evaluationImage": null,
+      "evidence": "community-submitted",
+      "attempts": 1,
+      "successes": 0,
+      "failures": 1,
+      "withoutExactModelEvidence": 0,
+      "successRate": 0,
+      "timeouts": 0,
+      "cancellations": 0,
+      "budgetExhaustions": 0,
+      "totalTokens": {
+        "n": 1,
+        "median": 86844,
+        "q1": 86844,
+        "q3": 86844
+      },
+      "successfulTotalTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "inputTokens": {
+        "n": 1,
+        "median": 8,
+        "q1": 8,
+        "q3": 8
+      },
+      "outputTokens": {
+        "n": 1,
+        "median": 5840,
+        "q1": 5840,
+        "q3": 5840
+      },
+      "cacheReadTokens": {
+        "n": 1,
+        "median": 67917,
+        "q1": 67917,
+        "q3": 67917
+      },
+      "cacheWriteTokens": {
+        "n": 1,
+        "median": 13079,
+        "q1": 13079,
+        "q3": 13079
+      },
+      "wallMs": {
+        "n": 1,
+        "median": 206757,
+        "q1": 206757,
+        "q3": 206757
+      },
+      "costUsd": {
+        "n": 1,
+        "median": 0.18885510000000003,
+        "q1": 0.18885510000000003,
+        "q3": 0.18885510000000003
+      },
+      "successfulWallMs": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulCostUsd": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      }
+    },
+    {
+      "task": "T001",
+      "taskVersion": "0.1.0",
+      "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
       "architecture": "hexagonal",
       "language": "typescript",
       "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
@@ -183,6 +272,95 @@
       "task": "T001",
       "taskVersion": "0.1.0",
       "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
+      "architecture": "hexagonal",
+      "language": "typescript",
+      "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+      "evaluatorRevision": "120dc8ac966e4a1e4a2917073d3e690a72933352",
+      "runnerVersion": "0.4.0",
+      "agent": "claude-code",
+      "agentVersion": "2.1.185",
+      "model": "claude-sonnet-4-6",
+      "settingsSha256": "29fb4f4d406518f51cffa08069495d9d7d7a18d73fa633c4642d8ae50464a1b7",
+      "docsCondition": "none",
+      "platform": "darwin arm64 25.6.0 v22.23.5",
+      "provider": "anthropic",
+      "isolationMode": "local-workspace",
+      "agentImage": null,
+      "evaluationImage": null,
+      "evidence": "community-submitted",
+      "attempts": 1,
+      "successes": 0,
+      "failures": 1,
+      "withoutExactModelEvidence": 0,
+      "successRate": 0,
+      "timeouts": 0,
+      "cancellations": 0,
+      "budgetExhaustions": 0,
+      "totalTokens": {
+        "n": 1,
+        "median": 107542,
+        "q1": 107542,
+        "q3": 107542
+      },
+      "successfulTotalTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "inputTokens": {
+        "n": 1,
+        "median": 9,
+        "q1": 9,
+        "q3": 9
+      },
+      "outputTokens": {
+        "n": 1,
+        "median": 7563,
+        "q1": 7563,
+        "q3": 7563
+      },
+      "cacheReadTokens": {
+        "n": 1,
+        "median": 85258,
+        "q1": 85258,
+        "q3": 85258
+      },
+      "cacheWriteTokens": {
+        "n": 1,
+        "median": 14712,
+        "q1": 14712,
+        "q3": 14712
+      },
+      "wallMs": {
+        "n": 1,
+        "median": 111846,
+        "q1": 111846,
+        "q3": 111846
+      },
+      "costUsd": {
+        "n": 1,
+        "median": 0.2297034,
+        "q1": 0.2297034,
+        "q3": 0.2297034
+      },
+      "successfulWallMs": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulCostUsd": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      }
+    },
+    {
+      "task": "T001",
+      "taskVersion": "0.1.0",
+      "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
       "architecture": "layered",
       "language": "typescript",
       "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
@@ -254,6 +432,95 @@
         "median": 0.35823150000000004,
         "q1": 0.35823150000000004,
         "q3": 0.35823150000000004
+      },
+      "successfulWallMs": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulCostUsd": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      }
+    },
+    {
+      "task": "T001",
+      "taskVersion": "0.1.0",
+      "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
+      "architecture": "layered",
+      "language": "typescript",
+      "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+      "evaluatorRevision": "120dc8ac966e4a1e4a2917073d3e690a72933352",
+      "runnerVersion": "0.4.0",
+      "agent": "claude-code",
+      "agentVersion": "2.1.185",
+      "model": "claude-sonnet-4-6",
+      "settingsSha256": "29fb4f4d406518f51cffa08069495d9d7d7a18d73fa633c4642d8ae50464a1b7",
+      "docsCondition": "none",
+      "platform": "darwin arm64 25.6.0 v22.23.5",
+      "provider": "anthropic",
+      "isolationMode": "local-workspace",
+      "agentImage": null,
+      "evaluationImage": null,
+      "evidence": "community-submitted",
+      "attempts": 1,
+      "successes": 0,
+      "failures": 1,
+      "withoutExactModelEvidence": 0,
+      "successRate": 0,
+      "timeouts": 0,
+      "cancellations": 0,
+      "budgetExhaustions": 0,
+      "totalTokens": {
+        "n": 1,
+        "median": 103102,
+        "q1": 103102,
+        "q3": 103102
+      },
+      "successfulTotalTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "inputTokens": {
+        "n": 1,
+        "median": 9,
+        "q1": 9,
+        "q3": 9
+      },
+      "outputTokens": {
+        "n": 1,
+        "median": 7716,
+        "q1": 7716,
+        "q3": 7716
+      },
+      "cacheReadTokens": {
+        "n": 1,
+        "median": 79988,
+        "q1": 79988,
+        "q3": 79988
+      },
+      "cacheWriteTokens": {
+        "n": 1,
+        "median": 15389,
+        "q1": 15389,
+        "q3": 15389
+      },
+      "wallMs": {
+        "n": 1,
+        "median": 117314,
+        "q1": 117314,
+        "q3": 117314
+      },
+      "costUsd": {
+        "n": 1,
+        "median": 0.23447939999999998,
+        "q1": 0.23447939999999998,
+        "q3": 0.23447939999999998
       },
       "successfulWallMs": {
         "n": 0,
@@ -361,6 +628,95 @@
       "task": "T001",
       "taskVersion": "0.1.0",
       "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
+      "architecture": "modular-monolith",
+      "language": "typescript",
+      "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+      "evaluatorRevision": "120dc8ac966e4a1e4a2917073d3e690a72933352",
+      "runnerVersion": "0.4.0",
+      "agent": "claude-code",
+      "agentVersion": "2.1.185",
+      "model": "claude-sonnet-4-6",
+      "settingsSha256": "29fb4f4d406518f51cffa08069495d9d7d7a18d73fa633c4642d8ae50464a1b7",
+      "docsCondition": "none",
+      "platform": "darwin arm64 25.6.0 v22.23.5",
+      "provider": "anthropic",
+      "isolationMode": "local-workspace",
+      "agentImage": null,
+      "evaluationImage": null,
+      "evidence": "community-submitted",
+      "attempts": 1,
+      "successes": 0,
+      "failures": 1,
+      "withoutExactModelEvidence": 0,
+      "successRate": 0,
+      "timeouts": 0,
+      "cancellations": 0,
+      "budgetExhaustions": 0,
+      "totalTokens": {
+        "n": 1,
+        "median": 102715,
+        "q1": 102715,
+        "q3": 102715
+      },
+      "successfulTotalTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "inputTokens": {
+        "n": 1,
+        "median": 9,
+        "q1": 9,
+        "q3": 9
+      },
+      "outputTokens": {
+        "n": 1,
+        "median": 7960,
+        "q1": 7960,
+        "q3": 7960
+      },
+      "cacheReadTokens": {
+        "n": 1,
+        "median": 80163,
+        "q1": 80163,
+        "q3": 80163
+      },
+      "cacheWriteTokens": {
+        "n": 1,
+        "median": 14583,
+        "q1": 14583,
+        "q3": 14583
+      },
+      "wallMs": {
+        "n": 1,
+        "median": 121415,
+        "q1": 121415,
+        "q3": 121415
+      },
+      "costUsd": {
+        "n": 1,
+        "median": 0.2333559,
+        "q1": 0.2333559,
+        "q3": 0.2333559
+      },
+      "successfulWallMs": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulCostUsd": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      }
+    },
+    {
+      "task": "T001",
+      "taskVersion": "0.1.0",
+      "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
       "architecture": "simple-monolith",
       "language": "typescript",
       "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
@@ -450,6 +806,95 @@
       "task": "T001",
       "taskVersion": "0.1.0",
       "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
+      "architecture": "simple-monolith",
+      "language": "typescript",
+      "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+      "evaluatorRevision": "120dc8ac966e4a1e4a2917073d3e690a72933352",
+      "runnerVersion": "0.4.0",
+      "agent": "claude-code",
+      "agentVersion": "2.1.185",
+      "model": "claude-sonnet-4-6",
+      "settingsSha256": "29fb4f4d406518f51cffa08069495d9d7d7a18d73fa633c4642d8ae50464a1b7",
+      "docsCondition": "none",
+      "platform": "darwin arm64 25.6.0 v22.23.5",
+      "provider": "anthropic",
+      "isolationMode": "local-workspace",
+      "agentImage": null,
+      "evaluationImage": null,
+      "evidence": "community-submitted",
+      "attempts": 1,
+      "successes": 0,
+      "failures": 1,
+      "withoutExactModelEvidence": 0,
+      "successRate": 0,
+      "timeouts": 1,
+      "cancellations": 0,
+      "budgetExhaustions": 0,
+      "totalTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulTotalTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "inputTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "outputTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "cacheReadTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "cacheWriteTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "wallMs": {
+        "n": 1,
+        "median": 1102805,
+        "q1": 1102805,
+        "q3": 1102805
+      },
+      "costUsd": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulWallMs": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulCostUsd": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      }
+    },
+    {
+      "task": "T001",
+      "taskVersion": "0.1.0",
+      "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
       "architecture": "vertical-slice",
       "language": "typescript",
       "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
@@ -521,6 +966,95 @@
         "median": 0.3911475,
         "q1": 0.3911475,
         "q3": 0.3911475
+      },
+      "successfulWallMs": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "successfulCostUsd": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      }
+    },
+    {
+      "task": "T001",
+      "taskVersion": "0.1.0",
+      "promptSha256": "ec534b574baf761caa5eac597fed24c49f1447b54315106dd2d48d17ca886986",
+      "architecture": "vertical-slice",
+      "language": "typescript",
+      "baseline": "57a6e000cbddd3575aac4b6ae3d1fc529c038907",
+      "evaluatorRevision": "120dc8ac966e4a1e4a2917073d3e690a72933352",
+      "runnerVersion": "0.4.0",
+      "agent": "claude-code",
+      "agentVersion": "2.1.185",
+      "model": "claude-sonnet-4-6",
+      "settingsSha256": "29fb4f4d406518f51cffa08069495d9d7d7a18d73fa633c4642d8ae50464a1b7",
+      "docsCondition": "none",
+      "platform": "darwin arm64 25.6.0 v22.23.5",
+      "provider": "anthropic",
+      "isolationMode": "local-workspace",
+      "agentImage": null,
+      "evaluationImage": null,
+      "evidence": "community-submitted",
+      "attempts": 1,
+      "successes": 0,
+      "failures": 1,
+      "withoutExactModelEvidence": 0,
+      "successRate": 0,
+      "timeouts": 0,
+      "cancellations": 0,
+      "budgetExhaustions": 0,
+      "totalTokens": {
+        "n": 1,
+        "median": 100317,
+        "q1": 100317,
+        "q3": 100317
+      },
+      "successfulTotalTokens": {
+        "n": 0,
+        "median": null,
+        "q1": null,
+        "q3": null
+      },
+      "inputTokens": {
+        "n": 1,
+        "median": 9,
+        "q1": 9,
+        "q3": 9
+      },
+      "outputTokens": {
+        "n": 1,
+        "median": 7863,
+        "q1": 7863,
+        "q3": 7863
+      },
+      "cacheReadTokens": {
+        "n": 1,
+        "median": 78417,
+        "q1": 78417,
+        "q3": 78417
+      },
+      "cacheWriteTokens": {
+        "n": 1,
+        "median": 14028,
+        "q1": 14028,
+        "q3": 14028
+      },
+      "wallMs": {
+        "n": 1,
+        "median": 120856,
+        "q1": 120856,
+        "q3": 120856
+      },
+      "costUsd": {
+        "n": 1,
+        "median": 0.2280471,
+        "q1": 0.2280471,
+        "q3": 0.2280471
       },
       "successfulWallMs": {
         "n": 0,
