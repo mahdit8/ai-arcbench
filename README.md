@@ -2,6 +2,26 @@
 
 AI ArcBench measures how software architecture affects coding agents. SplitBill gives each backend the same expense-sharing behavior and REST contract.
 
+## For coding agents
+
+When asked to check this project, start at the repository root. Read [AGENTS.md](AGENTS.md) for repository rules and [PROJECT_SPEC.md](PROJECT_SPEC.md) for the expected behavior. Use the Node version in `.nvmrc`, install dependencies with `npm ci` if needed, and use a checkout containing the pinned baseline commit.
+
+Run these checks in order:
+
+```sh
+npm run check
+npm test
+npm run submissions
+npm run benchmark -- --agent mock --task all --architecture all --seed agent-check
+npm run benchmark -- --agent mock --task all --architecture simple-monolith --mock-reference
+```
+
+- In the first benchmark, all six architectures should pass baseline, scope and architecture checks. Feature acceptance should fail on the unchanged baseline for all 18 task and architecture pairs.
+- In the reference benchmark, all three tasks should pass with the supplied fixture. If a required check fails, report the command, task, architecture and check that failed. Report the outcome in chat.
+- Use terminal-only output for a routine check. Use `--output .runs/<name>` if asked to save local diagnostics. Run a live experiment or push changes only with explicit authorization. For a live comparison, hold the task version, agent, exact model and settings fixed across architectures. Official submissions accept passing runs from released task versions only. [Participant workflow](docs/BENCHMARK_PARTICIPANT.md)
+
+For a requested code change, keep the backends independent and the shared API compatible. Run the relevant checks again, and update [implementation status](docs/IMPLEMENTATION_STATUS.md) with the verified outcome.
+
 ## How the benchmark works
 
 ![AI ArcBench workflow from a plain-English feature request through six architecture runs, implementation and test tokens, and accepted benchmark results](docs/benchmark-workflow.svg)

@@ -49,7 +49,7 @@ NOR-25 adds versioned schemas, strict artifact and Git-blob validation, scope-li
 
 ### Benchmark PR protocol (NOR-28)
 
-The runner creates one batch index, full report and PR title/body from the scheduled attempts. Run artifacts include test counts, file and line counts, isolation limits, explicit missing metrics and the captured patch. Batch preparation validates run references and manifest hashes, preserves unsuccessful attempts and creates one reviewable PR payload. Large PR bodies link the full attempt table. Accepted results have deterministic aggregate and per-run indexes.
+The runner can save one local batch index and a full report from the scheduled attempts. Saved run artifacts include test counts, file and line counts, isolation limits, explicit missing metrics and the captured patch. Local batches preserve unsuccessful attempts. Submission preparation validates run references and manifest hashes and creates one reviewable PR payload. Large PR bodies link the full attempt table. Accepted results have deterministic aggregate and per-run indexes.
 
 The local suite passed 23 tests. The repeated two-architecture fixture produced four attempts with two reference successes, two baseline failures and unavailable model metrics. The six-architecture matrix produced 18 expected feature rejections. All 22 artifacts and their reports validated. A temporary Git fixture verified preparation and validation against a prospective PR's Git blobs, including reference, digest, scope and synthetic-data rejections. Both public indexes remained empty.
 
@@ -67,17 +67,19 @@ TypeScript checks and all 23 tests passed, including a failed attempt with recor
 
 ### T001 shared contract input (0.3.0)
 
-The first T001 live submission ran version 0.1.0. Of 18 attempts, 16 failed scope and skipped evaluation, one timed out without changes, and one passed. The submitter reported edits to `specification/contract.ts` as the recurring scope violation. The scope failures provide no acceptance-test evidence. [Live submission](https://github.com/mahdit83/ai-arcbench/pull/1)
-
 Version 0.3.0 supplies the optional `Expense.percentages` declaration identically in the shared contract copy for all six T001 workspaces. The runner adds it before measuring agent changes and records its digest. Submission validation reconstructs the same workspace and rejects an incorrect digest. All three prompts name the writable backend directory explicitly. The pinned application, allowed paths and acceptance criteria remain unchanged. Scope failures now print the offending paths locally when available.
 
 `npm run check` and all 24 software tests passed. A mock-only matrix validated 18 runs across the six profiles. All 18 passed the scope, baseline and architecture checks. Three monolith attempts with the reference patch passed feature acceptance. The other 15 used the unchanged baseline and were rejected by feature acceptance as expected. Two additional T001 reference attempts passed and validated on versions 0.1.0 and 0.2.0. No model was called. The live pass rate for 0.3.0 remains unmeasured.
 
 ### Development and public result retention
 
-The runner prints results in the terminal by default and removes each temporary workspace. `--output` explicitly saves local diagnostics. The trusted `benchmark/released-task-versions.json` list is empty during development. Opening a version enables preparation, validation and reporting of passing real runs on that version. A prepared batch keeps scheduled slots and omits the IDs, patches and telemetry of failed runs. Historical pilot artifacts remain in the previous GitHub submission. Removing them from the current GitHub tree is a separate repository change.
+The runner prints results in the terminal by default and removes each temporary workspace. `--output` explicitly saves local diagnostics. The trusted `benchmark/released-task-versions.json` list is empty during development. Opening a version enables preparation, validation and reporting of passing real runs on that version. A prepared batch keeps scheduled slots and omits the IDs, patches and telemetry of failed runs. The current submissions and generated reports are clear of prerelease trials.
 
 `npm run check` and all 24 software tests passed. An 18-attempt offline matrix printed 18 outcomes and created no default result directory. An explicitly saved two-attempt fixture validated locally. Simulated submissions verified that a closed version is blocked and that failed artifacts stay local when a release is open. Both official result indexes remained empty.
+
+### Agent handoff
+
+The README checklist is the entry point for project reviews from coding agents. `AGENTS.md` and `CLAUDE.md` direct agents there. The exact checklist passed TypeScript and all 24 ordinary tests, validated the empty submission tree, and verified the expected outcomes for all 18 baseline attempts and all three reference passes. Regeneration confirmed empty official result indexes.
 
 ## M5 — Future owner-led experiments
 

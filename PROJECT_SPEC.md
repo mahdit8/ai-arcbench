@@ -4,7 +4,7 @@
 
 Prepare the framework and reference application. Verify them with application tests and deterministic offline fixtures. Real experiments and research publication belong to participants. Contributors select their own backend, agent, exact model and authentication at run time. Runs use fresh local temporary workspaces and print outcomes unless an explicit output path is provided. Public results open when a maintainer releases a task version. Submission validation checks untrusted patches without executing them.
 
-Status: framework implemented locally. Live research and public release are separate activities. Project name AI ArcBench; proposed GitHub slug ai-arcbench under personal account mahdit83. Public open-source research intended; license MIT proposed, confirm before publishing. No employer code/data or implied endorsement.
+The framework is in development. Participant experiments and official result publication have separate workflows. The reference application uses synthetic fixtures.
 
 ## Research objective
 
