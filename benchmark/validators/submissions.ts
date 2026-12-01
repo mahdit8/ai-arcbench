@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +8,22 @@ import { git } from '../runner/workspace.ts';
 import { batchFileNames, batchFiles, type BatchSource } from '../batches/files.ts';
 import { batchFolder, githubPrBody, runFolder } from '../batches/report.ts';
 import { parseBatch, readBatch, validateBatch, type ReferencedRun } from '../batches/validate.ts';
-import { sha256 } from '../runner/task.ts';
+import { originalTaskVersion, sha256 } from '../runner/task.ts';
+import type { Batch } from '../schemas/batch.ts';
+
+function releasedTaskVersions(repo: string) {
+  const versions: unknown = JSON.parse(readFileSync(join(repo, 'benchmark', 'released-task-versions.json'), 'utf8'));
+  if (!Array.isArray(versions) || !versions.every(version => typeof version === 'string' && /^\d+\.\d+\.\d+$/.test(version))) {
+    throw new Error('Released task versions must be a list of version numbers.');
+  }
+  return new Set<string>(versions);
+}
+
+function assertPublishable(run: Run, releases: ReadonlySet<string>) {
+  if (run.manifest.synthetic) throw new Error('Synthetic runs cannot be submitted.');
+  if (!run.metrics.success) throw new Error('Only passing runs can be submitted.');
+  if (!releases.has(run.manifest.taskVersion)) throw new Error('This task version is not open for public results.');
+}
 
 function uniqueId(runIds: Set<string>, id: string) {
   if (runIds.has(id)) throw new Error('A run ID is already registered.');
@@ -70,6 +85,12 @@ export function localRuns(repo: string, directory = join(repo, 'submissions')) {
   return result.map(record => record.run);
 }
 
+export function publishedRuns(repo: string) {
+  const releases = releasedTaskVersions(repo);
+  if (!releases.size) return [];
+  return localRuns(repo).filter(run => !run.manifest.synthetic && run.metrics.success && releases.has(run.manifest.taskVersion));
+}
+
 function gitBlob(repo: string, head: string, path: string) {
   const entry = git(repo, ['ls-tree', head, '--', path]);
   const sha = /^100644 blob ([a-f0-9]{40})\t/.exec(entry)?.[1];
@@ -104,6 +125,7 @@ export function runsFromRef(repo: string, base: string, head: string) {
     paths.set(folder, files);
   }
   const runIds = new Set(localRuns(repo).map(run => run.manifest.runId));
+  const releases = releasedTaskVersions(repo);
   const runs: ReferencedRun[] = [];
   const batches: { path: string; files: BatchSource }[] = [];
   for (const [path, files] of paths) {
@@ -116,7 +138,7 @@ export function runsFromRef(repo: string, base: string, head: string) {
     } else {
       const record = referenced(repo, inputs as ArtifactSource);
       uniqueId(runIds, assertSubmissionPath(path, record.run));
-      if (record.run.manifest.synthetic) throw new Error('Synthetic runs cannot be submitted.');
+      assertPublishable(record.run, releases);
       record.run.submissionPath = path;
       runs.push(record);
     }
@@ -144,10 +166,15 @@ export function localBatch(repo: string, source: string) {
 export function prepareBatch(repo: string, input: ReturnType<typeof localBatch>, contributor: string) {
   if (!handlePattern.test(contributor)) throw new Error('Invalid GitHub contributor handle.');
   if (input.batch.synthetic || !input.runs.length) throw new Error('Only recorded real batches can be prepared for submission.');
-  const batch = { ...input.batch, contributor };
+  const passed = input.runs.filter(record => record.run.metrics.success);
+  if (!passed.length) throw new Error('Only batches with a passing run can be prepared for submission.');
+  const releases = releasedTaskVersions(repo);
+  if (!releases.has(input.batch.taskVersion ?? originalTaskVersion)) throw new Error('This task version is not open for public results.');
+  const batch: Batch = { ...input.batch, contributor, publication: 'passed-only' };
   const registered = new Set(localRuns(repo).map(run => run.manifest.runId));
-  const runs = input.runs.map(record => {
+  const runs = passed.map(record => {
     const { manifest } = record.run;
+    assertPublishable(record.run, releases);
     if (registered.has(manifest.runId)) throw new Error('Run ID already exists.');
     if (manifest.contributor && manifest.contributor !== contributor) throw new Error('Run contributor does not match CLI handle.');
     const next = { ...manifest, contributor };
@@ -155,8 +182,12 @@ export function prepareBatch(repo: string, input: ReturnType<typeof localBatch>,
     return { ...referenced(repo, files), files };
   });
   const manifests = new Map(runs.map(run => [run.run.manifest.runId, sha256(run.rawManifest)]));
-  batch.attempts = batch.attempts.map(record => record.runId
-    ? { ...record, manifestSha256: manifests.get(record.runId)! } : record);
+  batch.attempts = batch.attempts.map(record => {
+    if (record.runId === null) return record;
+    const manifestSha256 = manifests.get(record.runId);
+    return manifestSha256 ? { ...record, manifestSha256 } :
+      { order: record.order, runId: null, manifestSha256: null, missingReason: 'not-passed' };
+  });
   const report = batchFiles(repo, batch, runs.map(({ run }) => run));
   validateBatch(repo, report, runs, true);
   const target = batchFolder(batch);
@@ -197,12 +228,14 @@ function main() {
     }
     const fork = flags['head-repo'];
     const sha = flags['head-sha'];
-    localRuns(repo);
+    const registered = localRuns(repo);
     const path = resolve(flags['pr-body']);
     const files = readBatch(path);
     const manifest = parseBatch(files['manifest.json']);
     const expected = batchFolder(manifest);
     if (!manifest.contributor || resolve(repo, expected) !== path) throw new Error('Select a prepared submission batch directory.');
+    const releases = releasedTaskVersions(repo);
+    for (const run of registered.filter(run => run.manifest.batchId === manifest.batchId)) assertPublishable(run, releases);
     process.stdout.write(githubPrBody(files['pr-body.md'], expected, fork ?? '', sha ?? ''));
     return;
   }
@@ -221,7 +254,7 @@ function main() {
   if (prepared && files) {
     const [run] = runs;
     if (run.manifest.batchId) throw new Error('Prepare this run with its batch using --batch.');
-    if (run.manifest.synthetic) throw new Error('Synthetic runs cannot be submitted.');
+    assertPublishable(run, releasedTaskVersions(repo));
     const existing = localRuns(repo).map(entry => entry.manifest.runId);
     if (existing.includes(run.manifest.runId)) throw new Error('Run ID already exists.');
     const root = join(repo, 'submissions', run.manifest.startedAt.slice(0, 4), prepared);

@@ -1,6 +1,6 @@
 import { deepEqual, equal, match, throws } from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -9,7 +9,7 @@ import { git } from '../../benchmark/runner/workspace.ts';
 import { latestTaskVersion, loadTask, originalTaskVersion, sha256 } from '../../benchmark/runner/task.ts';
 import { evaluationOutcome, type Manifest, type Metrics, type TestResults } from '../../benchmark/schemas/run.ts';
 import { readArtifacts, repositoryRoot, validateArtifacts, verifyPatch } from '../../benchmark/validators/artifacts.ts';
-import { localBatch, localRuns, prepareBatch, runsFromRef } from '../../benchmark/validators/submissions.ts';
+import { localBatch, localRuns, prepareBatch, publishedRuns, runsFromRef } from '../../benchmark/validators/submissions.ts';
 import { aggregate, generate } from '../../benchmark/reporters/results.ts';
 import { schedule } from '../../benchmark/runner/schedule.ts';
 import { type Batch } from '../../benchmark/schemas/batch.ts';
@@ -49,6 +49,12 @@ function metrics(synthetic: boolean): Metrics {
 
 const tests: TestResults = { scope: 'passed', acceptance: 'passed', baseline: 'passed', architecture: 'passed' };
 const patch = readFileSync(join(repo, 'tests/fixtures/reference-monolith.patch'), 'utf8');
+
+function setReleases(repo: string, versions: string[]) {
+  const directory = join(repo, 'benchmark');
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(join(directory, 'released-task-versions.json'), JSON.stringify(versions));
+}
 
 test('submission validator checks artifacts, digests, scope and patch application', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'arcbench-artifacts-'));
@@ -150,6 +156,7 @@ test('proposed Git submissions are read as blobs and cannot modify tracked files
   };
   runGit('init', '-qb', 'main');
   cpSync(join(repo, 'tasks'), join(directory, 'tasks'), { recursive: true });
+  setReleases(directory, [originalTaskVersion]);
   writeFileSync(join(directory, 'marker.txt'), 'trusted\n');
   const baseline = commit('trusted snapshot');
   runGit('switch', '-qc', 'proposal');
@@ -160,6 +167,12 @@ test('proposed Git submissions are read as blobs and cannot modify tracked files
   runGit('switch', '-q', 'main');
   equal(runsFromRef(directory, baseline, proposed)[0].manifest.runId, runId);
 
+  runGit('switch', '-qc', 'failed-proposal', baseline);
+  writeArtifacts(location, manifest(false), { ...metrics(false), success: false }, { ...tests, acceptance: 'failed' }, patch);
+  const failed = commit('failed test-only proposal');
+  runGit('switch', '-q', 'main');
+  throws(() => runsFromRef(directory, baseline, failed), /Only passing runs/);
+
   runGit('switch', '-q', 'proposal');
   writeFileSync(join(directory, 'marker.txt'), 'changed\n');
   const changed = commit('out of scope');
@@ -168,12 +181,13 @@ test('proposed Git submissions are read as blobs and cannot modify tracked files
   equal(readFileSync(join(directory, 'marker.txt'), 'utf8'), 'trusted\n');
 });
 
-test('a complete batch prepares a single validated PR with every outcome and missing metric', t => {
+test('public results stay closed until release and a prepared batch retains only passing runs', t => {
   const scratch = mkdtempSync(join(tmpdir(), 'arcbench-batch-pr-'));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
   const trusted = join(scratch, 'repo');
   mkdirSync(trusted);
   cpSync(join(repo, 'tasks'), join(trusted, 'tasks'), { recursive: true });
+  setReleases(trusted, []);
   writeFileSync(join(trusted, 'README.md'), '# Fixture\n<!-- ARCBENCH_RESULTS_START -->\n<!-- ARCBENCH_RESULTS_END -->\n');
   const runGit = (...args: string[]) => git(trusted, args);
   const commit = (name: string) => {
@@ -242,32 +256,47 @@ test('a complete batch prepares a single validated PR with every outcome and mis
   equal(validateBatch(trusted, batchFiles(trusted, partial, records.slice(0, 3)), evidence.slice(0, 3)).attempts[3].missingReason,
     'batch-interrupted');
   throws(() => prepareBatch(trusted, { ...input, batch: { ...batch, synthetic: true } }, 'fixture-user'), /Only recorded real/);
+  throws(() => prepareBatch(trusted, input, 'fixture-user'), /not open for public results/);
+  equal(existsSync(join(trusted, 'submissions')), false);
+  deepEqual(publishedRuns(trusted), []);
+
+  setReleases(trusted, [latestTaskVersion]);
+  throws(() => prepareBatch(trusted, { ...input, runs: input.runs.filter(({ run }) => !run.metrics.success) }, 'fixture-user'),
+    /with a passing run/);
 
   const path = prepareBatch(trusted, input, 'fixture-user');
   const files = readBatch(join(trusted, path));
   match(files['pr-title.txt'], /\[Benchmark\] T001/);
-  match(files['pr-body.md'], /evaluation failed/);
+  match(files['pr-body.md'], /not-passed/);
   match(files['pr-body.md'], /Implementation tokens \| Test tokens \| Combined tokens/);
-  match(files['summary.md'], /passed=0, failed=2, timeouts=0\. Implementation tokens median 370 \(n=1/);
+  match(original['summary.md'], /passed=0, failed=2, timeouts=0\. Implementation tokens median 370 \(n=1/);
+  match(files['summary.md'], /Planned 4\. Recorded 2\. Omitted 2\. Not run 0/);
   match(files['summary.md'], /--task-version 0\.3\.0/);
   match(files['summary.md'], /Shared input SHA-256/);
   match(files['summary.md'], /Token sums/);
   const linkedBody = githubPrBody(files['pr-body.md'], path, 'fixture-owner/fixture-repo', base);
   match(linkedBody, /https:\/\/github\.com\/fixture-owner\/fixture-repo\/blob\//);
-  match(files['pr-body.md'], /N\/A/);
   for (const run of records) {
-    equal(files['pr-body.md'].includes(run.manifest.runId + '/summary.md'), true);
-    equal(files['pr-body.md'].includes(run.manifest.runId + '/changes.patch'), true);
+    equal(files['pr-body.md'].includes(run.manifest.runId + '/summary.md'), run.metrics.success);
+    equal(files['pr-body.md'].includes(run.manifest.runId + '/changes.patch'), run.metrics.success);
+    equal(files['manifest.json'].includes(run.manifest.runId), run.metrics.success);
   }
   const accepted = localRuns(trusted);
-  equal(accepted.length, 4);
+  equal(accepted.length, 2);
+  deepEqual(publishedRuns(trusted), accepted);
+  setReleases(trusted, []);
+  deepEqual(publishedRuns(trusted), []);
+  setReleases(trusted, [latestTaskVersion]);
   generate(trusted, aggregate(accepted), accepted);
   const index = JSON.parse(readFileSync(join(trusted, 'results/runs.json'), 'utf8'));
-  equal(index.runs.length, 4);
+  equal(index.runs.length, 2);
   equal(index.runs.every((row: { summary: string }) => row.summary.startsWith('../submissions/')), true);
   rmSync(join(trusted, 'results'), { recursive: true });
   runGit('restore', 'README.md');
+  runGit('restore', 'benchmark/released-task-versions.json');
   const head = commit('complete proposal');
   runGit('switch', '-q', 'main');
-  equal(runsFromRef(trusted, base, head).length, 4);
+  throws(() => runsFromRef(trusted, base, head), /not open for public results/);
+  setReleases(trusted, [latestTaskVersion]);
+  equal(runsFromRef(trusted, base, head).length, 2);
 });

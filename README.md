@@ -10,7 +10,7 @@ Choose a task to preview the written instructions the agent receives. [Open the 
 
 Contributors select a [versioned task](tasks/README.md). The runner sends its plain-English spec to each fresh agent session. Keep the agent, model, settings and prompt version fixed when comparing architectures.
 
-Compare median **implementation tokens** across all attempts with complete usage, including failed attempts. Pass rates sit alongside usage so readers can see where the feature was completed. Reports also show **test tokens** and **combined tokens**. The independent tests use **0 model tokens** when they run. The combined value is the sum of the two phases. It stays unavailable if either phase count is unavailable. Architecture-level sums require complete counts across the matched attempts.
+Official results compare median **implementation tokens** for passing runs on the same released task version. Reports also show **test tokens** and **combined tokens**. The independent tests use **0 model tokens** when they run. Combined values and sums require complete counts.
 
 ## Run locally
 
@@ -32,15 +32,17 @@ The [OpenAPI contract](specification/openapi.yaml), [business rules](specificati
 ## Run an offline benchmark
 
 ```sh
-npm run benchmark -- --task all --architecture all --seed demo
-npm run benchmark -- --task all --architecture simple-monolith --mock-reference
+npm run benchmark -- --agent mock --task all --architecture all --seed demo
+npm run benchmark -- --agent mock --task all --architecture simple-monolith --mock-reference
 ```
 
-The first command runs the unchanged baseline and should fail feature acceptance while passing regression checks. The second verifies the evaluator against a reference patch. Both write synthetic artifacts under `.runs/`. They make no model calls and provide no research evidence.
+The first command runs the unchanged baseline and should fail feature acceptance while passing regression checks. The second verifies the evaluator against a reference patch. Both print outcomes without saving result files or calling a model. For local debugging, add an explicit `--output .runs/check`.
 
 Use `npm run benchmark -- --list-agents` to see adapters. The [Claude Code guide](agents/claude-code/README.md) shows how participants choose their own model and run one or all architectures locally. See [benchmark runtime](benchmark/README.md) for execution, telemetry and isolation, and the [adapter guide](agents/README.md) for adding Codex, Gemini CLI or another agent.
 
 ## Benchmark results
+
+During development, the official table stays empty. A maintainer opens submissions for a task version by adding it to `benchmark/released-task-versions.json`. Once open, only real runs that pass all required checks are eligible. Failed attempts stay local. A changed prompt, baseline or measurement rule requires a new task version, with its own results.
 
 <!-- ARCBENCH_RESULTS_START -->
 No eligible runs have been accepted yet.

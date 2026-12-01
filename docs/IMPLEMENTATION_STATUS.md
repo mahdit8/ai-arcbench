@@ -73,6 +73,12 @@ Version 0.3.0 supplies the optional `Expense.percentages` declaration identicall
 
 `npm run check` and all 24 software tests passed. A mock-only matrix validated 18 runs across the six profiles. All 18 passed the scope, baseline and architecture checks. Three monolith attempts with the reference patch passed feature acceptance. The other 15 used the unchanged baseline and were rejected by feature acceptance as expected. Two additional T001 reference attempts passed and validated on versions 0.1.0 and 0.2.0. No model was called. The live pass rate for 0.3.0 remains unmeasured.
 
+### Development and public result retention
+
+The runner prints results in the terminal by default and removes each temporary workspace. `--output` explicitly saves local diagnostics. The trusted `benchmark/released-task-versions.json` list is empty during development. Opening a version enables preparation, validation and reporting of passing real runs on that version. A prepared batch keeps scheduled slots and omits the IDs, patches and telemetry of failed runs. Historical pilot artifacts remain in the previous GitHub submission. Removing them from the current GitHub tree is a separate repository change.
+
+`npm run check` and all 24 software tests passed. An 18-attempt offline matrix printed 18 outcomes and created no default result directory. An explicitly saved two-attempt fixture validated locally. Simulated submissions verified that a closed version is blocked and that failed artifacts stay local when a release is open. Both official result indexes remained empty.
+
 ## M5 — Future owner-led experiments
 
 NOR-27 has a frozen 54-attempt schedule, related-work notes, a separate documentation experiment design and a pilot analyzer. The local rehearsal recorded all 54 expected task rejections with passing regression, architecture and scope checks. The analyzer verified the full schedule, 18 task/profile cells, and five matched comparisons. The final local suite passed all 21 tests.

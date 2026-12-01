@@ -94,6 +94,9 @@
     "taskVersion": {
       "enum": ["0.1.0", "0.2.0", "0.3.0"]
     },
+    "publication": {
+      "const": "passed-only"
+    },
     "repeat": {
       "type": "integer",
       "minimum": 1,
@@ -141,7 +144,8 @@
           "missingReason": {
             "enum": [
               null,
-              "batch-interrupted"
+              "batch-interrupted",
+              "not-passed"
             ]
           }
         }

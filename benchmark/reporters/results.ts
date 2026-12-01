@@ -78,13 +78,13 @@ type Summary = ReturnType<typeof aggregate>[number];
 
 export function resultsMarkdown(rows: Summary[]) {
   if (!rows.length) return 'No eligible runs have been accepted yet.';
-  const header = '| Task | Architecture | Model | Permission mode | Isolation | Runs | Passed | Failed | Timed out | Median impl. | Median test | Median combined | Median combined on success | Combined sum |\n' +
-    '| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |';
+  const header = '| Task | Architecture | Model | Permission mode | Isolation | Passed runs | Median impl. | Median test | Median combined | Combined sum |\n' +
+    '| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |';
   return header + '\n' + rows.map(row => {
     const model = /^[a-zA-Z0-9.][a-zA-Z0-9_.-]*$/.test(row.model) ? row.model : '`' + row.model + '`';
-    return '| ' + [row.task + ' ' + row.taskVersion, row.architecture, model, row.permissionModeObserved ?? 'unknown', row.isolationMode, row.attempts, row.successes, row.failures, row.timeouts,
+    return '| ' + [row.task + ' ' + row.taskVersion, row.architecture, model, row.permissionModeObserved ?? 'unknown', row.isolationMode, row.successes,
       row.implementationTokens.median ?? '—', row.testTokens.median ?? '—', row.totalTokens.median ?? '—',
-      row.successfulTotalTokens.median ?? '—', row.combinedTokenSum ?? '—'].join(' | ') + ' |';
+      row.combinedTokenSum ?? '—'].join(' | ') + ' |';
   }).join('\n');
 }
 
@@ -116,6 +116,7 @@ export function generate(repo: string, rows: ReturnType<typeof aggregate>, accep
   writeFileSync(join(results, 'results.csv'), resultsCsv(rows));
   writeFileSync(join(results, 'leaderboard.md'),
     '# AI ArcBench results\n\n' + markdown + '\n\nEach row describes one matched configuration. ' +
+    'Statistics describe submitted passing runs from released task versions. ' +
     'See results.json for the full configuration, sample sizes and quartiles. Submitted telemetry is self-reported.\n');
   const details = acceptedRuns.filter(run => !run.manifest.synthetic).sort((a, b) =>
     a.manifest.runId.localeCompare(b.manifest.runId)).map(({ manifest: m, metrics, tests, submissionPath }) => ({

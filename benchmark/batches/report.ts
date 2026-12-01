@@ -77,13 +77,16 @@ export function batchReport(repo: string, batch: Batch, runs: Run[]) {
   }
 
   const tableEnd = lines.length;
+  const omitted = batch.attempts.filter(record => record.missingReason === 'not-passed').length;
+  const recorded = 'Planned ' + expected.length + '. Recorded ' + runs.length + '.';
   lines.push('', '## Matched totals', '',
-    'Planned ' + expected.length + '. Recorded ' + runs.length + '. Not run ' + (expected.length - runs.length) + '.',
+    recorded + (batch.publication ? ' Omitted ' + omitted + '.' : '') + ' Not run ' + (expected.length - runs.length - omitted) + '.',
     'Verification level ' + (batch.synthetic ? 'synthetic fixture' : 'community-submitted') + '. N/A indicates unavailable telemetry.',
     ...[...new Set(runs.map(run => run.metrics.unknownReason).filter(Boolean))].sort().map(reason => '- ' + reason));
   // Reuse the public grouping rules while retaining synthetic observations only in this private fixture report.
   const groups = aggregate(runs, true);
-  if (batch.taskVersion) lines.push('Implementation token statistics include all attempts with complete usage, regardless of task outcome.');
+  if (batch.publication) lines.push('Implementation token statistics cover submitted passing runs with complete usage.');
+  else if (batch.taskVersion) lines.push('Implementation token statistics include all attempts with complete usage, regardless of task outcome.');
   if (splitUsage) lines.push('The independent evaluator uses zero model tokens when it runs. A sum is N/A if any constituent count is unavailable.');
   for (const row of groups) {
     const median = splitUsage && !batch.taskVersion ? row.totalTokens : row.implementationTokens;
@@ -109,7 +112,8 @@ export function batchReport(repo: string, batch: Batch, runs: Run[]) {
     'Local mode separates workspace files and uses the participant’s host permissions.',
     'Passing test evidence covers the frozen checks. Provider telemetry is self-reported by the participant’s tooling.',
     '', '## Contributor checklist', '',
-    '- [ ] Included all attempts and declared any unattempted slots.',
+    batch.publication ? '- [ ] Included all passing runs. Non-passing slots have no attached artifacts.' :
+      '- [ ] Included all attempts and declared any unattempted slots.',
     '- [ ] Reviewed sanitized artifacts, patch scope and human assistance.',
     '- [ ] Validated artifacts. Only submission paths changed.',
     '- [ ] Used real participant telemetry for public evidence.', '');

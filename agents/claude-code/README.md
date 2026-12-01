@@ -12,7 +12,7 @@ The local adapter uses the installed Claude Code CLI and its existing sign-in. D
 
 ## Run your experiment
 
-Replace `EXACT_MODEL_ID` with your selected model identifier. The following starts real model requests when a participant executes it.
+Replace `EXACT_MODEL_ID` with your selected model identifier. This starts real model requests. The example retains local files for submission on a released task version. Omit `--output` for a terminal-only development check.
 
 ```sh
 npm run benchmark -- --agent claude-code --live --model EXACT_MODEL_ID \
@@ -24,4 +24,4 @@ Use `--task all` for the full set. Keep the model, CLI version, task version, en
 
 ## Validate and share results
 
-Use the printed batch directory to validate all its attempts together. The contributor guide covers artifact preparation, generated PR text and GitHub submission. [Contribution guide](../../CONTRIBUTING.md)
+Use the printed batch directory to validate saved attempts together. Official submission preparation takes only passing runs on a released task version. Keep unsuccessful attempt details local. [Contribution guide](../../CONTRIBUTING.md)

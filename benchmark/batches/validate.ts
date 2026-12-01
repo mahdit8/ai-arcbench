@@ -38,7 +38,7 @@ export function validateBatch(repo: string, files: BatchSource, attempts: Refere
   const batch = parseBatch(files['manifest.json']);
   const taskVersion = batch.taskVersion ?? originalTaskVersion;
   const design = schedule(batch.tasks.map(id => ({ id })), batch.architectures, batch.repeat, batch.seed);
-  if (batch.attempts.length !== design.length || (submitted && (!batch.contributor || batch.synthetic || !attempts.length)) ||
+  if (batch.attempts.length !== design.length || ((submitted || batch.publication) && (!batch.contributor || batch.synthetic || !attempts.length)) ||
       (batch.mockReference && (!batch.synthetic || !batch.architectures.includes('simple-monolith'))) ||
       batch.synthetic !== (batch.agent === 'mock')) {
     throw new Error('Batch status, contributor or expected run matrix is inconsistent.');
@@ -52,13 +52,15 @@ export function validateBatch(repo: string, files: BatchSource, attempts: Refere
     const record = batch.attempts[index];
     if (record.order !== slot.order) throw new Error('Unexpected batch schedule order.');
     if (!record.runId) {
-      if (record.missingReason !== 'batch-interrupted' || record.manifestSha256 !== null) throw new Error('Missing run needs a reason and no digest.');
-      interrupted = true;
+      if (record.manifestSha256 !== null) throw new Error('Missing run cannot have a digest.');
+      if (record.missingReason === 'batch-interrupted') interrupted = true;
+      else if (interrupted || !batch.publication || record.missingReason !== 'not-passed') throw new Error('Missing run needs a valid reason.');
       continue;
     }
     if (interrupted || record.missingReason !== null) throw new Error('Batch interruptions must describe a trailing set of missing runs.');
     const attempt = known.get(record.runId);
     if (!attempt) throw new Error('Missing or duplicate batch run reference.');
+    if (batch.publication && !attempt.run.metrics.success) throw new Error('A passed-only batch can contain only successful runs.');
     known.delete(record.runId);
     const m = attempt.run.manifest;
     if (sha256(attempt.rawManifest) !== record.manifestSha256) throw new Error('Batch run manifest digest does not match.');

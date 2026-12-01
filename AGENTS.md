@@ -6,7 +6,9 @@ Read PROJECT_SPEC.md before implementation and update docs/IMPLEMENTATION_STATUS
 
 Keep each backend's business logic independent. Share the HTTP contract, tooling and black-box tests. Preserve baseline behavior and keep challenge features out of it.
 
-Keep evaluators outside agent-writable workspaces. Record failed runs and unknown metrics honestly. Use regular application tests and deterministic offline fixtures to verify the framework. Implementation and maintenance sessions do not run real AI experiments. Participants choose their agent, exact model and authentication independently. Use fresh local temporary workspaces for participant runs. Validate third-party patches as data and keep their code out of local evaluation. Obtain explicit authorization before remote repository creation, pushes or publication.
+Keep evaluators outside agent-writable workspaces. Use regular application tests and deterministic offline fixtures to verify the framework. Implementation and maintenance sessions do not run real AI experiments. Participants choose their agent, exact model and authentication independently. Use fresh local temporary workspaces for participant runs. Validate third-party patches as data and keep their code out of local evaluation. Obtain explicit authorization before remote repository creation, pushes or publication.
+
+For development, omit `--output` so the runner prints results and leaves no result files. Use an explicit `.runs/` output only for local diagnosis or preparation of an authorized submission. Keep failure details and unknown telemetry in local diagnostics. Record and submit only passing runs from task versions published in `benchmark/released-task-versions.json`. New task versions start unpublished. Never combine results from different task versions.
 
 Use `npm run check`, `npm test`, and the offline benchmark commands in README.md. Maintain the [runtime guide](benchmark/README.md), [Claude Code guide](agents/claude-code/README.md), and [contribution guide](CONTRIBUTING.md) when changing their workflows.
 

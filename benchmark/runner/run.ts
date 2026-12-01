@@ -10,7 +10,7 @@ import { taskIds } from '../../tests/acceptance/suite.ts';
 import { checksPassed, evaluationOutcome, type Manifest, type Metrics, type TestResults } from '../schemas/run.ts';
 import type { Batch } from '../schemas/batch.ts';
 import type { Run } from '../validators/artifacts.ts';
-import { evaluatorTokens } from '../reporters/tokens.ts';
+import { evaluatorTokens, tokenBreakdown } from '../reporters/tokens.ts';
 import { writeBatch } from '../batches/files.ts';
 import { writeArtifacts } from './artifacts.ts';
 import { evaluate, skipped } from './evaluator.ts';
@@ -18,7 +18,7 @@ import { latestTaskVersion, loadTask, sha256 } from './task.ts';
 import { allowedPath, git, workspace } from './workspace.ts';
 import { schedule } from './schedule.ts';
 
-const runnerVersion = '0.7.0';
+const runnerVersion = '0.8.0';
 const repo = resolve('.');
 
 const options = {
@@ -26,7 +26,7 @@ const options = {
   task: { type: 'string', default: 'T001' }, architecture: { type: 'string', default: 'all' },
   'task-version': { type: 'string', default: latestTaskVersion },
   repeat: { type: 'string', default: '1' }, seed: { type: 'string', default: 'arcbench-v1' },
-  output: { type: 'string', default: '.runs' }, live: { type: 'boolean', default: false },
+  output: { type: 'string' }, live: { type: 'boolean', default: false },
   'list-agents': { type: 'boolean' },
   'contributor': { type: 'string' }, 'mock-reference': { type: 'boolean', default: false }
 } as const;
@@ -78,7 +78,7 @@ async function main() {
     architectures, tasks: tasks.map(task => task.id), taskVersion: tasks[0].version, repeat, seed: args.seed, attempts: []
   };
   const runRecords: Run[] = [];
-  const outputRoot = resolve(args.output);
+  const outputRoot = args.output ? resolve(args.output) : null;
   const cancellation = new AbortController();
   const cancel = () => cancellation.abort();
   process.once('SIGINT', cancel);
@@ -155,6 +155,14 @@ async function main() {
       unknownReason: live ? 'Absent from agent telemetry or unavailable for this outcome.' : 'Offline fixture made no model calls.'
     };
     Object.assign(tests, evaluationOutcome(metrics.agentOutcome, metrics.success));
+    const status = task.id + ' ' + profile + ' ' + agentOutcome + ' ' + (metrics.success ? 'passed' : 'did not pass');
+    if (!outputRoot) {
+      const tokens = tokenBreakdown(metrics, tests);
+      console.log(status + '. Scope ' + tests.scope + ', acceptance ' + tests.acceptance + ', baseline ' + tests.baseline +
+        ', architecture ' + tests.architecture + '. Implementation tokens ' + (tokens.implementationTokens ?? 'N/A') +
+        ', test tokens ' + (tokens.testTokens ?? 'N/A') + ', combined tokens ' + (tokens.totalTokens ?? 'N/A') + '.');
+      continue;
+    }
     const manifest: Omit<Manifest, 'artifactHashes'> = {
       schemaVersion: 1, runId: id, batchId: batch.batchId, contributor: args.contributor ?? null, taskTitle: task.title, framework: 'node-http', provider: session?.provider ?? null,
       observedModelReason: modelsObserved.length ? null : live ? 'unreported' : 'synthetic',
@@ -171,11 +179,13 @@ async function main() {
     const rawManifest = readFileSync(join(run, 'manifest.json'), 'utf8');
     batch.attempts.push({ order, runId: id, manifestSha256: sha256(rawManifest), missingReason: null });
     runRecords.push({ manifest: JSON.parse(rawManifest), metrics, tests, patch });
-    console.log(task.id + ' ' + profile + ' ' + agentOutcome + ' ' + (metrics.success ? 'passed' : 'did not pass') + ' ' + run);
+    console.log(status + ' ' + run);
   }
-  const batchPath = join(outputRoot, '.batches', batch.batchId);
-  writeBatch(repo, batchPath, batch, runRecords);
-  console.log('Batch ' + batchPath);
+  if (outputRoot) {
+    const batchPath = join(outputRoot, '.batches', batch.batchId);
+    writeBatch(repo, batchPath, batch, runRecords);
+    console.log('Batch ' + batchPath);
+  }
   if (cancellation.signal.aborted) process.exitCode = 130;
 }
 
