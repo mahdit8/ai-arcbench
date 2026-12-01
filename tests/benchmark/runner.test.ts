@@ -29,9 +29,12 @@ test('Claude telemetry retains cache counts and discards agent content', () => {
   equal(parseClaude('no JSON').metrics.inputTokens, null);
   equal(parseClaude('{"type":"result","subtype":"error_max_budget_usd"}').outcome, 'budget_exhausted');
   ok(!cliArgs('test').includes('--dangerously-skip-permissions'));
-  for (const flag of ['--max-budget-usd', '--permission-mode', '--permission-prompts', '--allowedTools']) {
+  for (const flag of ['--max-budget-usd', '--permission-prompts', '--allowedTools']) {
     ok(!cliArgs('test').includes(flag));
   }
+  const args = cliArgs('test');
+  equal(args[args.indexOf('--permission-mode') + 1], 'acceptEdits');
+  ok(!args.includes('bypassPermissions'));
   equal(parseClaude('no JSON').metrics.permissionModeObserved, null);
   equal(parseClaude('no JSON').metrics.permissionDenials, null);
 });
@@ -89,7 +92,7 @@ test('bounded execution records timeouts and cancellation', async () => {
   equal(canceled.error, 'canceled');
 });
 
-test('the local adapter supports the older CLI in a scoped workspace without overriding permissions', async t => {
+test('the local adapter supports the older CLI in a scoped workspace and only auto-accepts edits', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'arcbench-fake-agent-'));
   const candidate = workspace(resolve('.'), loadTask(resolve('.'), 'T001'), 'layered');
   t.after(() => {
@@ -105,11 +108,12 @@ test('the local adapter supports the older CLI in a scoped workspace without ove
     'if (args[0] === "--help") { console.log("--safe-mode --permission-mode --tools"); process.exit(0); }',
     'const model = args[args.indexOf("--model") + 1];',
     'if (model !== "fixture/family-v2:0" || args.includes("--bare") || !args.includes("--safe-mode") ||',
-    '    ["--permission-prompts","--permission-mode","--allowedTools","--dangerously-skip-permissions"].some(flag => args.includes(flag)) ||',
+    '    ["--permission-prompts","--allowedTools","--dangerously-skip-permissions"].some(flag => args.includes(flag)) ||',
+    '    args[args.indexOf("--permission-mode") + 1] !== "acceptEdits" ||',
     '    !args.includes("--no-session-persistence") || readFileSync(0, "utf8") !== "Fixture prompt" ||',
     '    !existsSync("architectures/layered/server.ts") || existsSync("architectures/clean") || existsSync("tests")) process.exit(12);',
     'writeFileSync("architectures/layered/fixture.ts", "export const fixture = true;");',
-    'console.log(JSON.stringify({ type: "system", subtype: "init", permissionMode: "default" }));',
+    'console.log(JSON.stringify({ type: "system", subtype: "init", permissionMode: "acceptEdits" }));',
     'console.log(JSON.stringify({ type: "assistant", message: { model, content: [{ type: "tool_use", id: "fixture-use" }] } }));',
     'console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, permission_denials: [], usage: { input_tokens: 80, output_tokens: 10 } }));',
     ''
@@ -123,7 +127,7 @@ test('the local adapter supports the older CLI in a scoped workspace without ove
   equal(result.metrics.inputTokens, 80);
   equal(result.metrics.cacheReadTokens, null);
   equal(result.metrics.toolCalls, 1);
-  equal(result.metrics.permissionModeObserved, 'default');
+  equal(result.metrics.permissionModeObserved, 'acceptEdits');
   equal(result.metrics.permissionDenials, 0);
   deepEqual(candidate.capture().paths, ['architectures/layered/fixture.ts']);
 });
