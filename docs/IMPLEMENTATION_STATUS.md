@@ -57,7 +57,7 @@ Live provider behavior and hosted GitHub were outside this offline verification.
 
 ### Local-only runner and Claude permissions
 
-Claude Code uses its own permissions. The runner records the CLI version, reported permission mode and denial count without auto-approval. An offline CLI fixture modeled version 2.1.185, all 23 tests passed, and the six-architecture offline batch validated. An existing local batch remained valid. The submission validator checks patches as data.
+Claude Code uses its own permissions. The runner records the CLI version, reported permission mode and denial count. Since the first live smoke run (CLI 2.1.330, Haiku 5.5) showed headless print mode denying every edit, the adapter passes `--permission-mode acceptEdits`. Edits inside the fresh workspace are auto-accepted; shell commands stay unavailable because the tool list excludes Bash. An offline CLI fixture modeled version 2.1.185, all 23 tests passed, and the six-architecture offline batch validated. An existing local batch remained valid. The submission validator checks patches as data.
 
 ### Prompt revision and architecture comparison
 

@@ -6,7 +6,7 @@ const toolset = 'Read,Glob,Grep,Edit,Write';
 
 export function cliArgs(model: string) {
   return ['--safe-mode', '--print', '--output-format', 'stream-json', '--verbose', '--model', model,
-    '--no-session-persistence', '--strict-mcp-config', '--tools', toolset];
+    '--no-session-persistence', '--strict-mcp-config', '--tools', toolset, '--permission-mode', 'acceptEdits'];
 }
 
 export function claudeCode(executable = 'claude'): AgentAdapter {
@@ -28,7 +28,7 @@ export function claudeCode(executable = 'claude'): AgentAdapter {
           : process.env.CLAUDE_CODE_USE_FOUNDRY === '1' ? 'azure-foundry'
           : process.env.ANTHROPIC_BASE_URL ? 'configured-gateway' : 'anthropic',
         settings: {
-          mode: 'safe-mode', permissionSource: 'cli',
+          mode: 'safe-mode', permissionMode: 'acceptEdits', permissionSource: 'cli',
           tools: toolset.split(','), sessionPersistence: false
         },
         async run(job) {
