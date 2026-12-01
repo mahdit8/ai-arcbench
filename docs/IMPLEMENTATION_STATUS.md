@@ -86,3 +86,20 @@ The README checklist is the entry point for project reviews from coding agents. 
 NOR-27 has a frozen 54-attempt schedule, related-work notes, a separate documentation experiment design and a pilot analyzer. The local rehearsal recorded all 54 expected task rejections with passing regression, architecture and scope checks. The analyzer verified the full schedule, 18 task/profile cells, and five matched comparisons. The final local suite passed all 21 tests.
 
 The owner will run real experiments later. Implementation verification uses regular software tests and deterministic offline fixtures. The results table is empty until real submissions are accepted.
+
+### First live run with three Claude models (2026-12-01)
+
+With `acceptEdits`, Claude Code 2.1.330 ran T001, T007 and T015 (version 0.3.0) on all six architectures with Haiku 5.5, Sonnet 5.5 and Opus 5.5. That's one attempt per cell, seed `full-2026-12-01`. All 54 attempts passed scope, acceptance, baseline and architecture checks, and the three local batches validated. Version 0.3.0 is unreleased, so these stay local diagnostics and are not official results.
+
+Implementation tokens (thousands), summed over the three tasks:
+
+| Architecture | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
+| --- | ---: | ---: | ---: |
+| simple-monolith | 267 | 122 | 265 |
+| layered | 361 | 203 | 273 |
+| clean | 517 | 233 | 268 |
+| hexagonal | 548 | 213 | 373 |
+| vertical-slice | 543 | 158 | 380 |
+| modular-monolith | 606 | 224 | 315 |
+
+Simple monolith was cheapest for all three models. T007 (expense editing) cost the most on every architecture. With one attempt per cell, these are indicative only; official comparisons need repeats on a released version.
