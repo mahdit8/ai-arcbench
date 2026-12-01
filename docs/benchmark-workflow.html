@@ -46,11 +46,11 @@
     <section class="task" aria-live="polite" aria-labelledby="request-label">
       <h2 id="request-label">What the contributor asks</h2>
       <p id="request">“Try percentage-based expense splits on all six architectures.”</p>
-      <p>Runner selection <code id="selector">--task T001 --task-version 0.2.0</code></p>
+      <p>Runner selection <code id="selector">--task T001 --task-version 0.3.0</code></p>
       <div class="prompt">
         <h2>What the benchmarked agent reads</h2>
         <p id="prompt">Extend expense creation in the supplied SplitBill backend. Preserve equal splits for requests without a <code>percentages</code> field.</p>
-        <p class="source">Excerpt from <code id="source">tasks/T001/versions/0.2.0/prompt.md</code>. The runner sends the full written spec to every attempt.</p>
+        <p class="source">Excerpt from <code id="source">tasks/T001/versions/0.3.0/prompt.md</code>. The runner sends the full written spec to every attempt.</p>
       </div>
     </section>
     <figure class="diagram">
@@ -78,9 +78,9 @@
       const id = select.value;
       const task = tasks[id];
       document.getElementById('request').textContent = '“' + task.request + ' on all six architectures.”';
-      document.getElementById('selector').textContent = '--task ' + id + ' --task-version 0.2.0';
+      document.getElementById('selector').textContent = '--task ' + id + ' --task-version 0.3.0';
       document.getElementById('prompt').textContent = task.prompt;
-      document.getElementById('source').textContent = 'tasks/' + id + '/versions/0.2.0/prompt.md';
+      document.getElementById('source').textContent = 'tasks/' + id + '/versions/0.3.0/prompt.md';
     });
   </script>
 </body>

@@ -15,10 +15,10 @@ import { writeBatch } from '../batches/files.ts';
 import { writeArtifacts } from './artifacts.ts';
 import { evaluate, skipped } from './evaluator.ts';
 import { latestTaskVersion, loadTask, sha256 } from './task.ts';
-import { git, workspace } from './workspace.ts';
+import { allowedPath, git, workspace } from './workspace.ts';
 import { schedule } from './schedule.ts';
 
-const runnerVersion = '0.6.0';
+const runnerVersion = '0.7.0';
 const repo = resolve('.');
 
 const options = {
@@ -102,7 +102,7 @@ async function main() {
     let tests: TestResults = { ...skipped(), scope: 'skipped' };
 
     try {
-      const job = workspace(repo, task.baseline, profile);
+      const job = workspace(repo, task, profile);
       try {
         if (session) {
           const run = await session.run({ id, root: job.root, profile, model, prompt: task.prompt,
@@ -112,7 +112,7 @@ async function main() {
           const start = performance.now();
           if (args['mock-reference'] && profile === 'simple-monolith') {
             const fixture = readFileSync(resolve('tests/fixtures/reference-monolith.patch'), 'utf8');
-            git(job.root, ['apply', '--whitespace=nowarn', '-'], fixture);
+            job.applyPatch(['--whitespace=nowarn'], fixture);
           }
           wallMs = Math.round(performance.now() - start);
           agentOutcome = 'completed';
@@ -126,8 +126,14 @@ async function main() {
           ({ linesAdded, linesRemoved } = changes);
           patch = changes.patch;
           tests.scope = changes.allowed ? 'passed' : 'failed';
+          if (!changes.allowed) {
+            const outsideScope = changes.paths.filter(path => !allowedPath(path, profile));
+            console.error(task.id + ' ' + profile + ' scope check rejected changes' +
+              (outsideScope.length ? ' to ' + JSON.stringify(outsideScope) : '.'));
+          }
         } catch {
           tests.scope = 'failed';
+          console.error(task.id + ' ' + profile + ' could not capture a valid patch.');
         }
         if (tests.scope === 'passed' && !cancellation.signal.aborted) {
           tests = { ...await evaluate(repo, job.root, profile, task.id), scope: 'passed' };
@@ -153,7 +159,7 @@ async function main() {
       schemaVersion: 1, runId: id, batchId: batch.batchId, contributor: args.contributor ?? null, taskTitle: task.title, framework: 'node-http', provider: session?.provider ?? null,
       observedModelReason: modelsObserved.length ? null : live ? 'unreported' : 'synthetic',
       cpuCount: availableParallelism(), memoryMiB: Math.round(totalmem() / 1_048_576), architecture: profile, language: 'typescript', task: task.id, taskVersion: task.version,
-      promptSha256: task.promptHash, baseline: task.baseline, evaluatorRevision, runnerVersion,
+      promptSha256: task.promptHash, workspaceInputSha256: task.workspaceInputSha256, baseline: task.baseline, evaluatorRevision, runnerVersion,
       agent: args.agent, agentVersion, modelRequested: model, modelsObserved,
       settingsSha256, docsCondition: 'none', seed: args.seed, order, repetition, startedAt,
       finishedAt: new Date().toISOString(), timeoutMs: task.timeoutMs,

@@ -6,8 +6,9 @@ import { taskIds, type TaskId } from '../../tests/acceptance/suite.ts';
 export const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 
 export const originalTaskVersion = '0.1.0';
-export const latestTaskVersion = '0.2.0';
-const taskVersions = [originalTaskVersion, latestTaskVersion] as const;
+const contractInputVersion = '0.3.0';
+export const latestTaskVersion = contractInputVersion;
+const taskVersions = [originalTaskVersion, '0.2.0', contractInputVersion] as const;
 export type TaskVersion = typeof taskVersions[number];
 
 export function loadTask(root: string, id: string, requestedVersion: string = originalTaskVersion) {
@@ -27,8 +28,11 @@ export function loadTask(root: string, id: string, requestedVersion: string = or
 
   const promptDirectory = version === originalTaskVersion ? directory : join(directory, 'versions', version);
   const prompt = readFileSync(join(promptDirectory, 'prompt.md'), 'utf8');
+  const workspacePatch = id === 'T001' && version === contractInputVersion
+    ? readFileSync(join(promptDirectory, 'contract.patch'), 'utf8') : null;
   return {
     id: id as TaskId, title: task.title as string, version, baseline: task.baselineCommit as string,
-    timeoutMs: task.timeoutSeconds * 1000 as number, prompt, promptHash: sha256(prompt)
+    timeoutMs: task.timeoutSeconds * 1000 as number, prompt, promptHash: sha256(prompt),
+    workspacePatch, workspaceInputSha256: workspacePatch === null ? undefined : sha256(workspacePatch)
   };
 }

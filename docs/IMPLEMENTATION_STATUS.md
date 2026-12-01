@@ -61,9 +61,17 @@ Claude Code uses its own permissions. The runner records the CLI version, report
 
 ### Prompt revision and architecture comparison
 
-Task prompt version 0.2.0 clarifies inputs and edge cases for T001, T007 and T015. It is the default for new batches. Version 0.1.0 remains selectable. Both versions use the original baseline and acceptance checks. Run and batch validation checks that the revision and prompt digest match. The primary report statistic is median implementation tokens from all attempts with complete usage. Pass counts appear alongside usage.
+Task prompt version 0.2.0 clarified inputs and edge cases for T001, T007 and T015 and became the default at that release. Version 0.1.0 remained selectable. Both versions use the original baseline and acceptance checks. Run and batch validation checks that the revision and prompt digest match. The primary report statistic is median implementation tokens from all attempts with complete usage. Pass counts appear alongside usage.
 
-TypeScript checks and all 23 tests passed, including a failed attempt with recorded tokens and rejection of a mixed-version batch. The offline matrix validated 18 attempts across the six architectures. The reference fixture passed all three tasks under each prompt revision. A previously validated local batch also passed. Public results remain empty. Whether the new text improves the live pass rate awaits participant runs.
+TypeScript checks and all 23 tests passed, including a failed attempt with recorded tokens and rejection of a mixed-version batch. The offline matrix validated 18 attempts across the six architectures. The reference fixture passed all three tasks under each prompt revision. A previously validated local batch also passed.
+
+### T001 shared contract input (0.3.0)
+
+The first T001 live submission ran version 0.1.0. Of 18 attempts, 16 failed scope and skipped evaluation, one timed out without changes, and one passed. The submitter reported edits to `specification/contract.ts` as the recurring scope violation. The scope failures provide no acceptance-test evidence. [Live submission](https://github.com/mahdit83/ai-arcbench/pull/1)
+
+Version 0.3.0 supplies the optional `Expense.percentages` declaration identically in the shared contract copy for all six T001 workspaces. The runner adds it before measuring agent changes and records its digest. Submission validation reconstructs the same workspace and rejects an incorrect digest. All three prompts name the writable backend directory explicitly. The pinned application, allowed paths and acceptance criteria remain unchanged. Scope failures now print the offending paths locally when available.
+
+`npm run check` and all 24 software tests passed. A mock-only matrix validated 18 runs across the six profiles. All 18 passed the scope, baseline and architecture checks. Three monolith attempts with the reference patch passed feature acceptance. The other 15 used the unchanged baseline and were rejected by feature acceptance as expected. Two additional T001 reference attempts passed and validated on versions 0.1.0 and 0.2.0. No model was called. The live pass rate for 0.3.0 remains unmeasured.
 
 ## M5 — Future owner-led experiments
 

@@ -19,6 +19,7 @@ export type Manifest = {
   task: TaskId;
   taskVersion: string;
   promptSha256: string;
+  workspaceInputSha256?: string;
   baseline: string;
   evaluatorRevision: string;
   runnerVersion: string;

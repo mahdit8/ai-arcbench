@@ -94,6 +94,10 @@ test('submission validator checks artifacts, digests, scope and patch applicatio
   const wrongPrompt = writeArtifacts(join(directory, 'wrong-prompt'), { ...manifest(true), taskVersion: revised.version },
     metrics(true), tests, patch);
   throws(() => validateArtifacts(repo, readArtifacts(wrongPrompt)), /frozen task version/);
+  const wrongInput = writeArtifacts(join(directory, 'wrong-input'), {
+    ...manifest(true), taskVersion: revised.version, promptSha256: revised.promptHash, workspaceInputSha256: '0'.repeat(64)
+  }, metrics(true), tests, patch);
+  throws(() => validateArtifacts(repo, readArtifacts(wrongInput)), /frozen task version/);
 });
 
 test('reports exclude synthetic data, preserve failed attempts and are stable', t => {
@@ -202,7 +206,7 @@ test('a complete batch prepares a single validated PR with every outcome and mis
         architecture: success, baseline: success } } as const;
     const directory = writeArtifacts(output, {
       ...manifest(false), runId: randomUUID(), order: run.order, batchId: batch.batchId, contributor: null,
-      taskVersion: revised.version, promptSha256: revised.promptHash,
+      taskVersion: revised.version, promptSha256: revised.promptHash, workspaceInputSha256: revised.workspaceInputSha256,
       taskTitle: task.title, framework: 'node-http', provider: 'fixture-provider', observedModelReason: null, repetition: run.repetition, architecture: run.profile, cpuCount: 4, memoryMiB: 1024
     }, measured, check, '');
     const files = readArtifacts(directory);
@@ -245,7 +249,8 @@ test('a complete batch prepares a single validated PR with every outcome and mis
   match(files['pr-body.md'], /evaluation failed/);
   match(files['pr-body.md'], /Implementation tokens \| Test tokens \| Combined tokens/);
   match(files['summary.md'], /passed=0, failed=2, timeouts=0\. Implementation tokens median 370 \(n=1/);
-  match(files['summary.md'], /--task-version 0\.2\.0/);
+  match(files['summary.md'], /--task-version 0\.3\.0/);
+  match(files['summary.md'], /Shared input SHA-256/);
   match(files['summary.md'], /Token sums/);
   const linkedBody = githubPrBody(files['pr-body.md'], path, 'fixture-owner/fixture-repo', base);
   match(linkedBody, /https:\/\/github\.com\/fixture-owner\/fixture-repo\/blob\//);

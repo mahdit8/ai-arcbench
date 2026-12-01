@@ -44,7 +44,8 @@ export function batchReport(repo: string, batch: Batch, runs: Run[]) {
     '## Experiment objective', '',
     'Compare token consumption on the same frozen features across the selected architectures.', '',
     ...tasks.map(task => '- **' + task.id + ' v' + task.version + '** ' + task.title +
-      '. Prompt SHA-256 `' + task.promptHash + '`. Baseline `' + task.baseline + '`. Scope is the target backend TypeScript.'),
+      '. Prompt SHA-256 `' + task.promptHash + '`. Baseline `' + task.baseline + '`. Scope is the target backend TypeScript.' +
+      (task.workspaceInputSha256 ? ' Shared input SHA-256 `' + task.workspaceInputSha256 + '`.' : '')),
     '', '## Run configuration', '',
     'Contributor ' + (batch.contributor ?? runs[0]?.manifest.contributor ?? 'unassigned') + '. Started ' + batch.startedAt + '. Repetitions ' + batch.repeat + '. Seed `' + batch.seed + '`.',
     'Agent ' + batch.agent + '. Requested model `' + batch.model + '`. Isolation ' + batch.isolationMode + '.',

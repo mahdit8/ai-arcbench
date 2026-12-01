@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { loadTask } from './task.ts';
 
 const shared = ['specification/contract.ts', 'specification/demo.ts', 'tooling/http.ts', 'tooling/storage.ts', 'tooling/routing.ts'];
 
@@ -35,12 +36,13 @@ export function rejectUnsafeTree(path: string, maxFiles = 250) {
   visit(path);
 }
 
-export function workspace(sourceRepo: string, baseline: string, profile: string) {
+export function workspace(sourceRepo: string, { baseline, workspacePatch }: Pick<ReturnType<typeof loadTask>, 'baseline' | 'workspacePatch'>, profile: string) {
   if (!/^[a-z][a-z-]+$/.test(profile) || !/^[0-9a-f]{40}$/.test(baseline)) throw new Error('Invalid workspace selection.');
   const directory = mkdtempSync(join(realpathSync(tmpdir()), 'arcbench-run-'));
   const root = join(directory, 'source');
   const metadata = join(directory, 'git');
-  const localGit = (args: string[]) => git(root, ['--git-dir=' + metadata, '--work-tree=' + root, ...args]);
+  const localGit = (args: string[], input?: string) => git(root, ['--git-dir=' + metadata, '--work-tree=' + root, ...args], input);
+  const applyPatch = (options: string[], patch: string) => localGit(['apply', ...options, '-'], patch);
   try {
     mkdirSync(root);
     const archive = execFileSync('git', ['archive', '--format=tar', baseline, '--', 'architectures/' + profile, ...shared], {
@@ -49,10 +51,11 @@ export function workspace(sourceRepo: string, baseline: string, profile: string)
     execFileSync('tar', ['-xf', '-', '-C', root], { input: archive, stdio: ['pipe', 'ignore', 'pipe'] });
     rejectUnsafeTree(root);
     localGit(['init', '-q']);
+    if (workspacePatch !== null) applyPatch(['--include=specification/contract.ts', '--whitespace=error-all'], workspacePatch);
     localGit(['add', '--all', '--', '.']);
     const first = localGit(['write-tree']).trim();
     return {
-      root,
+      root, applyPatch,
       capture() {
         rejectUnsafeTree(root);
         localGit(['add', '-f', '--all', '--', '.']);

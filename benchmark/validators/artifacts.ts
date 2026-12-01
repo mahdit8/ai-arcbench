@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import AjvModule from 'ajv';
 import { artifactNames, summaryText, telemetryText } from '../runner/artifacts.ts';
 import { loadTask, sha256 } from '../runner/task.ts';
-import { allowedPath, git, workspace } from '../runner/workspace.ts';
+import { allowedPath, workspace } from '../runner/workspace.ts';
 import { checksPassed, evaluationOutcome, type Manifest, type Metrics, type TestResults } from '../schemas/run.ts';
 import { evaluatorTokens } from '../reporters/tokens.ts';
 
@@ -63,7 +63,8 @@ export function validateArtifacts(repo: string, raw: ArtifactSource) {
 
   const task = loadTask(repo, manifest.task, manifest.taskVersion);
   assert(manifest.baseline === task.baseline && manifest.promptSha256 === task.promptHash &&
-    manifest.timeoutMs === task.timeoutMs, 'Task metadata does not match the frozen task version.');
+    manifest.workspaceInputSha256 === task.workspaceInputSha256 && manifest.timeoutMs === task.timeoutMs,
+    'Task metadata does not match the frozen task version.');
   if (manifest.batchId) {
     assert(manifest.taskTitle === task.title && manifest.isolationMode && 'contributor' in manifest &&
       manifest.cpuCount !== undefined && manifest.memoryMiB !== undefined && manifest.framework === 'node-http' &&
@@ -135,11 +136,12 @@ export function verifyPatch(repo: string, run: Run) {
     return;
   }
 
-  const job = workspace(repo, manifest.baseline, manifest.architecture);
+  const task = loadTask(repo, manifest.task, manifest.taskVersion);
+  const job = workspace(repo, task, manifest.architecture);
   try {
     const apply = (options: string[]) => {
       try {
-        return git(job.root, ['apply', ...options, '-'], patch);
+        return job.applyPatch(options, patch);
       } catch {
         throw new Error('Patch is malformed or does not apply to the pinned baseline.');
       }

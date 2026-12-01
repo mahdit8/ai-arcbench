@@ -1,0 +1,11 @@
+diff --git a/specification/contract.ts b/specification/contract.ts
+--- a/specification/contract.ts
++++ b/specification/contract.ts
+@@ -9,6 +9,7 @@ export type Expense = {
+   participantIds: string[];
+   amount: number;
+   shares: { memberId: string; amount: number }[];
++  percentages?: { memberId: string; basisPoints: number }[];
+   createdAt: string;
+ };
+ export type Settlement = {

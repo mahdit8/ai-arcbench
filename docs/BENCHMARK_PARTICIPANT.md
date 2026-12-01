@@ -20,7 +20,7 @@ When you choose to run an experiment, replace `EXACT_MODEL_ID` with your selecte
 
 ```sh
 npm run benchmark -- --agent claude-code --live --model EXACT_MODEL_ID \
-  --task T001 --task-version 0.2.0 --architecture all --repeat 3 --seed t001-comparison \
+  --task T001 --task-version 0.3.0 --architecture all --repeat 3 --seed t001-comparison \
   --output .runs/t001-comparison
 ```
 
@@ -28,7 +28,7 @@ Use one architecture slug, a comma-separated list, or `all`. Task selection also
 
 Each run has a manifest, metrics, test evidence, patch, sanitized telemetry and summary. The batch records the planned matrix and links every run. Unavailable metrics appear as `null` or N/A. Use local mode for your own work. Its directory separation is not a sandbox. [Runtime and isolation](../benchmark/README.md)
 
-Hold the agent, exact model, tool settings and task prompt version fixed across architectures. The default is `0.2.0`. To replay the original prompt, use `--task-version 0.1.0` and keep that batch separate. Use implementation token statistics from all measured attempts for the architecture comparison. Consult pass counts to see which attempts completed the feature. [Task prompts](../tasks/README.md)
+Hold the agent, exact model, tool settings and task version fixed across architectures. The default is `0.3.0`. For T001 it gives all six backends the same `Expense.percentages` type, ready for use in their implementations. Select an earlier version with `--task-version 0.1.0` or `--task-version 0.2.0` and keep that batch separate. Use implementation token statistics from all measured attempts for the architecture comparison. Consult pass counts to see which attempts completed the feature. [Task prompts](../tasks/README.md)
 
 ## Orchestrator prompt to copy
 

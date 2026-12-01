@@ -6,7 +6,7 @@ Run `npm ci`, `npm run check` and `npm test` before opening a pull request. Foll
 
 Use the [participant guide](docs/BENCHMARK_PARTICIPANT.md) to run an experiment and retain the printed batch directory. One benchmark PR covers one batch, including failures and unattempted slots. Large PR bodies preview the first attempts and link to the complete batch report. A single attempt can form a batch.
 
-Use the same agent, model, settings and [task prompt version](tasks/README.md) across architectures. Include measured token usage for failed attempts.
+Use the same agent, model, settings and task version across architectures. The task version fixes both the prompt and any extra workspace inputs. Include measured token usage for failed attempts. [Task catalog](tasks/README.md)
 
 Replace the example values below. Start from a fork for pushes.
 
