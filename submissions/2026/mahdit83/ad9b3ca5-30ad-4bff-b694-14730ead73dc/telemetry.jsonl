@@ -1,0 +1,1 @@
+{"type":"result","agent":"claude-code","agentOutcome":"timeout","wallMs":1102805,"apiMs":null,"inputTokens":null,"outputTokens":null,"cacheReadTokens":null,"cacheWriteTokens":null,"costUsd":null,"turns":null,"toolCalls":null,"modelsObserved":["claude-sonnet-4-6"]}

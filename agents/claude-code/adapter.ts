@@ -9,7 +9,7 @@ const toolset = 'Read,Glob,Grep,Edit,Write';
 export function cliArgs(model: string, container = false) {
   return [container ? '--bare' : '--safe-mode', '--print', '--output-format', 'stream-json', '--verbose', '--model', model,
     '--no-session-persistence', '--strict-mcp-config', '--setting-sources', '', '--permission-mode', 'acceptEdits',
-    '--permission-prompts', 'none', '--tools', toolset, '--allowedTools', toolset];
+    '--tools', toolset, '--allowedTools', toolset];
 }
 
 function parseVersion(result: Awaited<ReturnType<typeof execute>>) {
@@ -32,8 +32,8 @@ export function claudeCode(executable = 'claude'): AgentAdapter {
       const version = parseVersion(info);
       if (!image) {
         const help = await execute(executable, ['--help'], { timeoutMs: 10000 });
-        if (help.code !== 0 || !help.stdout.includes('--safe-mode') || !help.stdout.includes('--permission-prompts')) {
-          throw new Error('Update Claude Code to a CLI that supports --safe-mode and --permission-prompts.');
+        if (help.code !== 0 || !help.stdout.includes('--safe-mode') || !help.stdout.includes('--permission-mode')) {
+          throw new Error('Update Claude Code to a CLI that supports --safe-mode and --permission-mode.');
         }
       }
 

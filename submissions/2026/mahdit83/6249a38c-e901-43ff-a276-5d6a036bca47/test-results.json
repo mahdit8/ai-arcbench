@@ -1,0 +1,8 @@
+{
+  "acceptance": "skipped",
+  "baseline": "skipped",
+  "architecture": "skipped",
+  "scope": "failed",
+  "overall": "failed",
+  "failureReason": "checks-or-model"
+}
