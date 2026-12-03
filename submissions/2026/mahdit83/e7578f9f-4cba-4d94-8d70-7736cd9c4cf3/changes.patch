@@ -1,0 +1,121 @@
+diff --git a/architectures/simple-monolith/server.ts b/architectures/simple-monolith/server.ts
+index cd1da4d..24194ca 100644
+--- a/architectures/simple-monolith/server.ts
++++ b/architectures/simple-monolith/server.ts
+@@ -1,5 +1,5 @@
+ import { randomUUID } from 'node:crypto';
+-import { moneyLimit, type GroupDetail, type Group, type Member } from '../../specification/contract.ts';
++import { moneyLimit, type GroupDetail, type Group, type Member, type Expense } from '../../specification/contract.ts';
+ import { demo } from '../../specification/demo.ts';
+ import { http, HttpError, json, jsonBody } from '../../tooling/http.ts';
+ import { backendOptions, openSnapshot } from '../../tooling/storage.ts';
+@@ -9,13 +9,18 @@ const options = backendOptions(architecture, 4311);
+ const store = openSnapshot(options.data, demo);
+ type RecordGroup = ReturnType<typeof demo>[number];
+ 
++// A reversed expense stays in history but no longer contributes to balances or the cap.
++type StoredExpense = Expense & { reversedAt?: string };
++type StoredGroup = Omit<RecordGroup, 'expenses'> & { expenses: StoredExpense[] };
++
+ function header({ id, name, currency, createdAt }: Group): Group {
+   return { id, name, currency, createdAt };
+ }
+ 
+-function balances(group: RecordGroup): GroupDetail['balances'] {
++function balances(group: StoredGroup): GroupDetail['balances'] {
+   const amounts = new Map(group.members.map(member => [member.id, 0]));
+   for (const expense of group.expenses) {
++    if (expense.reversedAt) continue;
+     amounts.set(expense.payerId, amounts.get(expense.payerId)! + expense.amount);
+     for (const share of expense.shares) {
+       amounts.set(share.memberId, amounts.get(share.memberId)! - share.amount);
+@@ -40,6 +45,26 @@ function memberId(members: Member[], value: unknown) {
+   return member.id;
+ }
+ 
++function buildExpense(
++  group: StoredGroup, body: Record<string, unknown>, id: string, createdAt: string, others: StoredExpense[]
++): StoredExpense {
++  const payerId = memberId(group.members, body.payerId);
++  if (!Array.isArray(body.participantIds) || !body.participantIds.length) {
++    throw new HttpError(400, 'Select participants.');
++  }
++  const participantIds = body.participantIds.map(value => memberId(group.members, value)).sort();
++  if (new Set(participantIds).size !== participantIds.length) {
++    throw new HttpError(400, 'Select each participant once.');
++  }
++  const amount = entryAmount(body.amount, others);
++  const base = Math.floor(amount / participantIds.length);
++  const remaining = amount % participantIds.length;
++  return {
++    id, createdAt, description: text(body.description), payerId, participantIds, amount,
++    shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
++  };
++}
++
+ function entryAmount(value: unknown, entries: { amount: number }[]) {
+   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1 || value > moneyLimit) {
+     throw new HttpError(400, 'Enter a positive integer amount within the limit.');
+@@ -72,6 +97,30 @@ http(async (req, res) => {
+     store.save([...store.read(), group]);
+     return json(res, 201, header(group));
+   }
++  const expenseRoute = /^\/groups\/([^/]+)\/expenses\/([^/]+)(\/reverse)?$/.exec(path);
++  if (expenseRoute) {
++    const reverse = Boolean(expenseRoute[3]);
++    if (reverse ? method !== 'POST' : method !== 'PUT') throw new HttpError(404, 'Route not found.');
++    const groups = store.read();
++    const original = groups.find(item => item.id === expenseRoute[1]);
++    if (!original) throw new HttpError(404, 'Group not found.');
++    const group = structuredClone(original) as StoredGroup;
++    const index = group.expenses.findIndex(item => item.id === expenseRoute[2]);
++    if (index < 0) throw new HttpError(404, 'Expense not found.');
++    const expense = group.expenses[index];
++    if (expense.reversedAt) throw new HttpError(409, 'Expense is already reversed.');
++    let record: StoredExpense;
++    if (reverse) {
++      record = { ...expense, reversedAt: new Date().toISOString() };
++    } else {
++      record = buildExpense(group, await jsonBody(req), expense.id, expense.createdAt,
++        group.expenses.filter(item => item.id !== expense.id && !item.reversedAt));
++    }
++    group.expenses[index] = record;
++    store.save(groups.map(item => item.id === group.id ? group : item));
++    return json(res, 200, record);
++  }
++
+   const match = /^\/groups\/([^/]+)(?:\/(members|expenses|settlements))?$/.exec(path);
+   if (!match || (match[2] ? method !== 'POST' : method !== 'GET')) {
+     throw new HttpError(404, 'Route not found.');
+@@ -82,7 +131,7 @@ http(async (req, res) => {
+   if (!original) throw new HttpError(404, 'Group not found.');
+   if (!match[2]) return json(res, 200, { ...original, balances: balances(original) });
+ 
+-  const group = structuredClone(original);
++  const group = structuredClone(original) as StoredGroup;
+   const id = randomUUID();
+   const createdAt = new Date().toISOString();
+   let record;
+@@ -92,21 +141,7 @@ http(async (req, res) => {
+       group.members.push(record);
+       break;
+     case 'expenses': {
+-      const payerId = memberId(group.members, body.payerId);
+-      if (!Array.isArray(body.participantIds) || !body.participantIds.length) {
+-        throw new HttpError(400, 'Select participants.');
+-      }
+-      const participantIds = body.participantIds.map(value => memberId(group.members, value)).sort();
+-      if (new Set(participantIds).size !== participantIds.length) {
+-        throw new HttpError(400, 'Select each participant once.');
+-      }
+-      const amount = entryAmount(body.amount, group.expenses);
+-      const base = Math.floor(amount / participantIds.length);
+-      const remaining = amount % participantIds.length;
+-      record = {
+-        id, createdAt, description: text(body.description), payerId, participantIds, amount,
+-        shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
+-      };
++      record = buildExpense(group, body, id, createdAt, group.expenses.filter(item => !item.reversedAt));
+       group.expenses.push(record);
+       break;
+     }

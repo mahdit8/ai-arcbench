@@ -1,0 +1,134 @@
+diff --git a/architectures/layered/controller.ts b/architectures/layered/controller.ts
+index 1bae610..da61f44 100644
+--- a/architectures/layered/controller.ts
++++ b/architectures/layered/controller.ts
+@@ -16,6 +16,18 @@ export function controller(service: ReturnType<typeof createService>, architectu
+       }
+       if (method === 'POST' && path === '/demo/reset') return json(response, 200, service.reset());
+ 
++      const reverseRoute = /^\/groups\/([^/]+)\/expenses\/([^/]+)\/reverse$/.exec(path);
++      if (reverseRoute) {
++        const [, groupId, expenseId] = reverseRoute;
++        if (method === 'POST') return json(response, 200, service.reverseExpense(groupId, expenseId));
++      }
++
++      const expenseItemRoute = /^\/groups\/([^/]+)\/expenses\/([^/]+)$/.exec(path);
++      if (expenseItemRoute) {
++        const [, groupId, expenseId] = expenseItemRoute;
++        if (method === 'PUT') return json(response, 200, service.editExpense(groupId, expenseId, await jsonBody(request)));
++      }
++
+       const route = /^\/groups\/([^/]+)(?:\/(members|expenses|settlements))?$/.exec(path);
+       if (route) {
+         const [, id, collection] = route;
+diff --git a/architectures/layered/repository.ts b/architectures/layered/repository.ts
+index 1dfd898..54cc023 100644
+--- a/architectures/layered/repository.ts
++++ b/architectures/layered/repository.ts
+@@ -1,10 +1,12 @@
++import type { Expense } from '../../specification/contract.ts';
+ import { demo } from '../../specification/demo.ts';
+ import { openSnapshot } from '../../tooling/storage.ts';
+ 
+-export type StoredGroup = ReturnType<typeof demo>[number];
++export type StoredExpense = Expense & { reversedAt?: string };
++export type StoredGroup = Omit<ReturnType<typeof demo>[number], 'expenses'> & { expenses: StoredExpense[] };
+ 
+ export function openRepository(path: string) {
+-  const snapshot = openSnapshot(path, demo);
++  const snapshot = openSnapshot<StoredGroup[]>(path, demo as () => StoredGroup[]);
+   return {
+     all: snapshot.read,
+     find(id: string) {
+@@ -17,7 +19,7 @@ export function openRepository(path: string) {
+       snapshot.save(snapshot.read().map(current => current.id === group.id ? group : current));
+     },
+     reset() {
+-      const groups = demo();
++      const groups = demo() as StoredGroup[];
+       snapshot.save(groups);
+       return groups;
+     }
+diff --git a/architectures/layered/service.ts b/architectures/layered/service.ts
+index 04e880d..11bbf6c 100644
+--- a/architectures/layered/service.ts
++++ b/architectures/layered/service.ts
+@@ -1,6 +1,6 @@
+ import { randomUUID } from 'node:crypto';
+ import { moneyLimit, type Expense, type Settlement } from '../../specification/contract.ts';
+-import type { Repository, StoredGroup } from './repository.ts';
++import type { Repository, StoredExpense, StoredGroup } from './repository.ts';
+ 
+ export class ServiceError extends Error {
+   readonly kind: 'input' | 'missing' | 'conflict';
+@@ -42,9 +42,10 @@ function ledgerBalances(group: StoredGroup) {
+   const ledger = new Map<string, number>();
+   for (const { id } of group.members) ledger.set(id, 0);
+   const add = (id: string, amount: number) => ledger.set(id, ledger.get(id)! + amount);
+-  for (const { payerId, amount, shares } of group.expenses) {
+-    add(payerId, amount);
+-    for (const allocation of shares) add(allocation.memberId, -allocation.amount);
++  for (const expense of group.expenses) {
++    if (expense.reversedAt) continue;
++    add(expense.payerId, expense.amount);
++    for (const allocation of expense.shares) add(allocation.memberId, -allocation.amount);
+   }
+   for (const payment of group.settlements) {
+     add(payment.fromId, payment.amount);
+@@ -97,7 +98,7 @@ export function createService(repository: Repository) {
+         participants.add(member);
+       }
+       const participantIds = [...participants].sort();
+-      const amount = positiveAmount(input.amount, group.expenses);
++      const amount = positiveAmount(input.amount, group.expenses.filter(e => !e.reversedAt));
+       let remainder = amount % participantIds.length;
+       const quotient = (amount - remainder) / participantIds.length;
+       const expense: Expense = {
+@@ -124,6 +125,47 @@ export function createService(repository: Repository) {
+       const settlement: Settlement = { id: randomUUID(), createdAt: new Date().toISOString(), fromId, toId, amount };
+       repository.replace({ ...group, settlements: [...group.settlements, settlement] });
+       return settlement;
++    },
++    editExpense(groupId: string, expenseId: string, input: Record<string, unknown>) {
++      const group = load(groupId);
++      const existing = group.expenses.find(e => e.id === expenseId);
++      if (!existing) throw new ServiceError('missing', 'Expense not found.');
++      if (existing.reversedAt) throw new ServiceError('conflict', 'Cannot edit a reversed expense.');
++      const payerId = requireMember(group, input.payerId);
++      const requested = input.participantIds;
++      if (!Array.isArray(requested) || requested.length === 0) throw new ServiceError('input', 'Select participants.');
++      const participants = new Set<string>();
++      for (const candidate of requested) {
++        const member = requireMember(group, candidate);
++        if (participants.has(member)) throw new ServiceError('input', 'Select each participant once.');
++        participants.add(member);
++      }
++      const participantIds = [...participants].sort();
++      const activeOthers = group.expenses.filter(e => !e.reversedAt && e.id !== expenseId);
++      const amount = positiveAmount(input.amount, activeOthers);
++      let remainder = amount % participantIds.length;
++      const quotient = (amount - remainder) / participantIds.length;
++      const updated: StoredExpense = {
++        id: existing.id, createdAt: existing.createdAt,
++        description: requiredText(input.description),
++        amount, payerId, participantIds,
++        shares: participantIds.map(memberId => {
++          const extra = remainder > 0 ? 1 : 0;
++          remainder -= extra;
++          return { memberId, amount: quotient + extra };
++        })
++      };
++      repository.replace({ ...group, expenses: group.expenses.map(e => e.id === expenseId ? updated : e) });
++      return updated;
++    },
++    reverseExpense(groupId: string, expenseId: string) {
++      const group = load(groupId);
++      const existing = group.expenses.find(e => e.id === expenseId);
++      if (!existing) throw new ServiceError('missing', 'Expense not found.');
++      if (existing.reversedAt) throw new ServiceError('conflict', 'Expense is already reversed.');
++      const reversed: StoredExpense = { ...existing, reversedAt: new Date().toISOString() };
++      repository.replace({ ...group, expenses: group.expenses.map(e => e.id === expenseId ? reversed : e) });
++      return reversed;
+     }
+   };
+ }

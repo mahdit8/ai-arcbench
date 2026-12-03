@@ -1,0 +1,89 @@
+diff --git a/architectures/layered/service.ts b/architectures/layered/service.ts
+index 04e880d..39eaedf 100644
+--- a/architectures/layered/service.ts
++++ b/architectures/layered/service.ts
+@@ -38,6 +38,57 @@ function positiveAmount(value: unknown, ledger: readonly { amount: number }[]) {
+   return value;
+ }
+ 
++function parsePercentages(input: unknown, participants: ReadonlySet<string>) {
++  if (!Array.isArray(input) || input.length !== participants.size) {
++    throw new ServiceError('input', 'Provide one percentage entry per participant.');
++  }
++  const seen = new Set<string>();
++  const result: { memberId: string; basisPoints: number }[] = [];
++  let total = 0;
++  for (const entry of input) {
++    if (!entry || typeof entry !== 'object') {
++      throw new ServiceError('input', 'Each percentage needs a memberId and basisPoints.');
++    }
++    const { memberId, basisPoints } = entry as { memberId?: unknown; basisPoints?: unknown };
++    if (typeof memberId !== 'string' || !participants.has(memberId)) {
++      throw new ServiceError('input', 'Each percentage must reference a participant.');
++    }
++    if (seen.has(memberId)) throw new ServiceError('input', 'List each participant once.');
++    seen.add(memberId);
++    if (typeof basisPoints !== 'number' || !Number.isSafeInteger(basisPoints) || basisPoints <= 0) {
++      throw new ServiceError('input', 'Each basisPoints must be a positive integer.');
++    }
++    total += basisPoints;
++    result.push({ memberId, basisPoints });
++  }
++  if (total !== 10_000) throw new ServiceError('input', 'Weights must add up to 10,000 basis points.');
++  return result.sort((a, b) => (a.memberId < b.memberId ? -1 : 1));
++}
++
++function allocateByPercentages(amount: number, percentages: { memberId: string; basisPoints: number }[]) {
++  const entries = percentages.map(({ memberId, basisPoints }) => {
++    const product = BigInt(amount) * BigInt(basisPoints);
++    return { memberId, amount: Number(product / 10_000n), remainder: product % 10_000n };
++  });
++  let leftover = amount - entries.reduce((sum, entry) => sum + entry.amount, 0);
++  const order = [...entries].sort((a, b) => {
++    if (a.remainder !== b.remainder) return a.remainder > b.remainder ? -1 : 1;
++    return a.memberId < b.memberId ? -1 : 1;
++  });
++  for (let index = 0; index < leftover; index += 1) order[index].amount += 1;
++  return entries.map(({ memberId, amount }) => ({ memberId, amount }));
++}
++
++function allocateEqually(amount: number, participantIds: string[]) {
++  let remainder = amount % participantIds.length;
++  const quotient = (amount - remainder) / participantIds.length;
++  return participantIds.map(memberId => {
++    const extra = remainder > 0 ? 1 : 0;
++    remainder -= extra;
++    return { memberId, amount: quotient + extra };
++  });
++}
++
+ function ledgerBalances(group: StoredGroup) {
+   const ledger = new Map<string, number>();
+   for (const { id } of group.members) ledger.set(id, 0);
+@@ -98,16 +149,17 @@ export function createService(repository: Repository) {
+       }
+       const participantIds = [...participants].sort();
+       const amount = positiveAmount(input.amount, group.expenses);
+-      let remainder = amount % participantIds.length;
+-      const quotient = (amount - remainder) / participantIds.length;
++      const description = requiredText(input.description);
++      const percentages = input.percentages === undefined
++        ? undefined
++        : parsePercentages(input.percentages, participants);
++      const shares = percentages
++        ? allocateByPercentages(amount, percentages)
++        : allocateEqually(amount, participantIds);
+       const expense: Expense = {
+-        id: randomUUID(), createdAt: new Date().toISOString(), description: requiredText(input.description),
+-        amount, payerId, participantIds,
+-        shares: participantIds.map(memberId => {
+-          const extra = remainder > 0 ? 1 : 0;
+-          remainder -= extra;
+-          return { memberId, amount: quotient + extra };
+-        })
++        id: randomUUID(), createdAt: new Date().toISOString(), description,
++        amount, payerId, participantIds, shares,
++        ...(percentages ? { percentages } : {})
+       };
+       repository.replace({ ...group, expenses: [...group.expenses, expense] });
+       return expense;

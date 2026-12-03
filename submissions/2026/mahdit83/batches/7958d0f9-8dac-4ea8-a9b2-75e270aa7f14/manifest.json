@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "batchId": "7958d0f9-8dac-4ea8-a9b2-75e270aa7f14",
+  "contributor": "mahdit83",
+  "startedAt": "2026-12-02T07:14:44.898Z",
+  "agent": "claude-code",
+  "model": "claude-sonnet-4-6",
+  "isolationMode": "local-workspace",
+  "synthetic": false,
+  "mockReference": false,
+  "architectures": [
+    "simple-monolith",
+    "layered",
+    "clean",
+    "hexagonal",
+    "vertical-slice",
+    "modular-monolith"
+  ],
+  "tasks": [
+    "T015"
+  ],
+  "taskVersion": "0.3.0",
+  "repeat": 1,
+  "seed": "fresh-20261202-150654",
+  "attempts": [
+    {
+      "order": 1,
+      "runId": "2f149443-bd6d-4496-890b-f660634df5d6",
+      "manifestSha256": "083f1b91d9fa49bb96f4e715d671b3bcbf5904996b6834acba12aaefa21686eb",
+      "missingReason": null
+    },
+    {
+      "order": 2,
+      "runId": "e9a1c152-53f5-4de2-844b-f67bddc51f39",
+      "manifestSha256": "104e21fbce82adff567674f387e4eba5f2f810569fd1c0a1f77b9fc0ea24fe88",
+      "missingReason": null
+    },
+    {
+      "order": 3,
+      "runId": "736689eb-891b-43ef-8243-8c71b56b0a79",
+      "manifestSha256": "3a3193c6ace39d8d32771064879496d583ecf3e4e9f3d2465432314c10dbabe6",
+      "missingReason": null
+    },
+    {
+      "order": 4,
+      "runId": null,
+      "manifestSha256": null,
+      "missingReason": "not-passed"
+    },
+    {
+      "order": 5,
+      "runId": null,
+      "manifestSha256": null,
+      "missingReason": "not-passed"
+    },
+    {
+      "order": 6,
+      "runId": null,
+      "manifestSha256": null,
+      "missingReason": "not-passed"
+    }
+  ],
+  "publication": "passed-only"
+}

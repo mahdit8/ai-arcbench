@@ -1,0 +1,25 @@
+diff --git a/architectures/simple-monolith/server.ts b/architectures/simple-monolith/server.ts
+index cd1da4d..210c822 100644
+--- a/architectures/simple-monolith/server.ts
++++ b/architectures/simple-monolith/server.ts
+@@ -101,10 +101,19 @@ http(async (req, res) => {
+         throw new HttpError(400, 'Select each participant once.');
+       }
+       const amount = entryAmount(body.amount, group.expenses);
++      const description = text(body.description);
++      const participantKey = participantIds.join(',');
++      const isDuplicate = group.expenses.some(expense =>
++        expense.payerId === payerId &&
++        expense.amount === amount &&
++        expense.description === description &&
++        [...expense.participantIds].sort().join(',') === participantKey
++      );
++      if (isDuplicate) throw new HttpError(409, 'Duplicate expense.');
+       const base = Math.floor(amount / participantIds.length);
+       const remaining = amount % participantIds.length;
+       record = {
+-        id, createdAt, description: text(body.description), payerId, participantIds, amount,
++        id, createdAt, description, payerId, participantIds, amount,
+         shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
+       };
+       group.expenses.push(record);

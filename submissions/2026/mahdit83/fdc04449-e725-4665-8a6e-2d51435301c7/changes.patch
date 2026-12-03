@@ -1,0 +1,180 @@
+diff --git a/architectures/vertical-slice/data.ts b/architectures/vertical-slice/data.ts
+index 81d9755..1478508 100644
+--- a/architectures/vertical-slice/data.ts
++++ b/architectures/vertical-slice/data.ts
+@@ -1,11 +1,22 @@
+ import { demo } from '../../specification/demo.ts';
++import type { Expense, Member, Settlement } from '../../specification/contract.ts';
+ import { HttpError } from '../../tooling/http.ts';
+ import { openSnapshot } from '../../tooling/storage.ts';
+ 
+-export type GroupRecord = ReturnType<typeof demo>[number];
++export type ExpenseRecord = Expense & { reversedAt?: string };
++
++export type GroupRecord = {
++  id: string;
++  name: string;
++  currency: string;
++  createdAt: string;
++  members: Member[];
++  expenses: ExpenseRecord[];
++  settlements: Settlement[];
++};
+ 
+ export function openData(path: string) {
+-  const snapshot = openSnapshot(path, demo);
++  const snapshot = openSnapshot<GroupRecord[]>(path, demo as () => GroupRecord[]);
+   return {
+     read: snapshot.read,
+     save: snapshot.save,
+diff --git a/architectures/vertical-slice/features/add-expense.ts b/architectures/vertical-slice/features/add-expense.ts
+index 5701e16..d89d12a 100644
+--- a/architectures/vertical-slice/features/add-expense.ts
++++ b/architectures/vertical-slice/features/add-expense.ts
+@@ -23,7 +23,7 @@ export function addExpense(data: Data): Route {
+       if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1 || amount > moneyLimit) {
+         throw new HttpError(400, 'Enter a positive integer amount within the limit.');
+       }
+-      if (group.expenses.reduce((total, expense) => total + expense.amount, amount) > moneyLimit) {
++      if (group.expenses.reduce((total, expense) => expense.reversedAt ? total : total + expense.amount, amount) > moneyLimit) {
+         throw new HttpError(409, 'Group amount limit reached.');
+       }
+       const whole = Math.trunc(amount / participantIds.length);
+diff --git a/architectures/vertical-slice/features/edit-expense.ts b/architectures/vertical-slice/features/edit-expense.ts
+new file mode 100644
+index 0000000..aa7a2c3
+--- /dev/null
++++ b/architectures/vertical-slice/features/edit-expense.ts
+@@ -0,0 +1,47 @@
++import { moneyLimit } from '../../../specification/contract.ts';
++import { HttpError } from '../../../tooling/http.ts';
++import { requiredLabel, type Data, type ExpenseRecord } from '../data.ts';
++
++export function handleEditExpense(data: Data, groupId: string, expenseId: string, body: Record<string, unknown>): ExpenseRecord {
++  const group = data.requireGroup(groupId);
++  const expense = group.expenses.find(e => e.id === expenseId);
++  if (!expense) throw new HttpError(404, 'Expense not found.');
++  if (expense.reversedAt) throw new HttpError(409, 'Cannot edit a reversed expense.');
++
++  const memberIds = new Set(group.members.map(({ id }) => id));
++  const { payerId, amount, participantIds: requested } = body;
++
++  if (typeof payerId !== 'string' || !memberIds.has(payerId)) {
++    throw new HttpError(400, 'Select a member of this group.');
++  }
++  if (!Array.isArray(requested) || !requested.length) throw new HttpError(400, 'Select participants.');
++  const participantIds = requested.map((id: unknown) => {
++    if (typeof id !== 'string' || !memberIds.has(id)) throw new HttpError(400, 'Select a member of this group.');
++    return id;
++  }).sort();
++  if (new Set(participantIds).size < participantIds.length) throw new HttpError(400, 'Select each participant once.');
++  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1 || amount > moneyLimit) {
++    throw new HttpError(400, 'Enter a positive integer amount within the limit.');
++  }
++
++  const activeTotal = group.expenses.reduce((total, e) => {
++    if (e.id === expenseId || e.reversedAt) return total;
++    return total + e.amount;
++  }, 0);
++  if (activeTotal + amount > moneyLimit) throw new HttpError(409, 'Group amount limit reached.');
++
++  const whole = Math.trunc(amount / participantIds.length);
++  const remainder = amount - whole * participantIds.length;
++  const updated: ExpenseRecord = {
++    id: expense.id,
++    createdAt: expense.createdAt,
++    description: requiredLabel(body.description),
++    payerId,
++    participantIds,
++    amount,
++    shares: participantIds.map((memberId, index) => ({ memberId, amount: index < remainder ? whole + 1 : whole }))
++  };
++
++  data.update(groupId, { expenses: group.expenses.map(e => e.id === expenseId ? updated : e) });
++  return updated;
++}
+diff --git a/architectures/vertical-slice/features/read-ledger.ts b/architectures/vertical-slice/features/read-ledger.ts
+index ef145bc..b6690de 100644
+--- a/architectures/vertical-slice/features/read-ledger.ts
++++ b/architectures/vertical-slice/features/read-ledger.ts
+@@ -4,6 +4,7 @@ import { summary, type Data, type GroupRecord } from '../data.ts';
+ export function ledgerBalances(group: GroupRecord) {
+   const amounts: Record<string, number> = Object.fromEntries(group.members.map(member => [member.id, 0]));
+   for (const expense of group.expenses) {
++    if (expense.reversedAt) continue;
+     amounts[expense.payerId] += expense.amount;
+     for (const split of expense.shares) amounts[split.memberId] -= split.amount;
+   }
+diff --git a/architectures/vertical-slice/features/reverse-expense.ts b/architectures/vertical-slice/features/reverse-expense.ts
+new file mode 100644
+index 0000000..2e2add9
+--- /dev/null
++++ b/architectures/vertical-slice/features/reverse-expense.ts
+@@ -0,0 +1,13 @@
++import { HttpError } from '../../../tooling/http.ts';
++import type { Data, ExpenseRecord } from '../data.ts';
++
++export function handleReverseExpense(data: Data, groupId: string, expenseId: string): ExpenseRecord {
++  const group = data.requireGroup(groupId);
++  const expense = group.expenses.find(e => e.id === expenseId);
++  if (!expense) throw new HttpError(404, 'Expense not found.');
++  if (expense.reversedAt) throw new HttpError(409, 'Expense is already reversed.');
++
++  const reversed: ExpenseRecord = { ...expense, reversedAt: new Date().toISOString() };
++  data.update(groupId, { expenses: group.expenses.map(e => e.id === expenseId ? reversed : e) });
++  return reversed;
++}
+diff --git a/architectures/vertical-slice/server.ts b/architectures/vertical-slice/server.ts
+index 1cda847..2b8a34f 100644
+--- a/architectures/vertical-slice/server.ts
++++ b/architectures/vertical-slice/server.ts
+@@ -1,4 +1,4 @@
+-import { serveRoutes } from '../../tooling/routing.ts';
++import { http, HttpError, json, jsonBody } from '../../tooling/http.ts';
+ import { backendOptions } from '../../tooling/storage.ts';
+ import { openData } from './data.ts';
+ import { addExpense } from './features/add-expense.ts';
+@@ -7,10 +7,40 @@ import { createGroup } from './features/create-group.ts';
+ import { readLedger } from './features/read-ledger.ts';
+ import { recordSettlement } from './features/record-settlement.ts';
+ import { resetDemo } from './features/reset-demo.ts';
++import { handleEditExpense } from './features/edit-expense.ts';
++import { handleReverseExpense } from './features/reverse-expense.ts';
+ 
+ const architecture = 'vertical-slice';
+ const options = backendOptions(architecture, 4315);
+ const data = openData(options.data);
+-serveRoutes(architecture, [
+-  ...readLedger(data), createGroup(data), addMember(data), addExpense(data), recordSettlement(data), resetDemo(data)
+-]).listen(options.port, '127.0.0.1');
++const routes = [...readLedger(data), createGroup(data), addMember(data), addExpense(data), recordSettlement(data), resetDemo(data)];
++
++http(async (request, response) => {
++  const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
++  if (request.method === 'GET' && pathname === '/health') {
++    return json(response, 200, { status: 'ok', architecture });
++  }
++  const segments = pathname.split('/');
++
++  // PUT /groups/:groupId/expenses/:expenseId
++  if (request.method === 'PUT' && segments.length === 5 && segments[1] === 'groups' && segments[3] === 'expenses' && segments[2] && segments[4]) {
++    const body = await jsonBody(request);
++    return json(response, 200, handleEditExpense(data, segments[2], segments[4], body));
++  }
++
++  // POST /groups/:groupId/expenses/:expenseId/reverse
++  if (request.method === 'POST' && segments.length === 6 && segments[1] === 'groups' && segments[3] === 'expenses' && segments[5] === 'reverse' && segments[2] && segments[4]) {
++    return json(response, 200, handleReverseExpense(data, segments[2], segments[4]));
++  }
++
++  for (const route of routes) {
++    if (route.method !== request.method) continue;
++    const pattern = route.path.split('/');
++    if (segments.length !== pattern.length) continue;
++    if (!pattern.every((part, index) => part === ':groupId' ? !!segments[index] : part === segments[index])) continue;
++    const groupId = segments[pattern.indexOf(':groupId')] ?? '';
++    const body = route.parseBody ? await jsonBody(request) : {};
++    return json(response, route.status, route.handle({ groupId, body }));
++  }
++  throw new HttpError(404, 'Route not found.');
++}).listen(options.port, '127.0.0.1');

@@ -1,0 +1,25 @@
+diff --git a/architectures/vertical-slice/features/add-expense.ts b/architectures/vertical-slice/features/add-expense.ts
+index 5701e16..40a4521 100644
+--- a/architectures/vertical-slice/features/add-expense.ts
++++ b/architectures/vertical-slice/features/add-expense.ts
+@@ -26,10 +26,19 @@ export function addExpense(data: Data): Route {
+       if (group.expenses.reduce((total, expense) => total + expense.amount, amount) > moneyLimit) {
+         throw new HttpError(409, 'Group amount limit reached.');
+       }
++      const description = requiredLabel(body.description);
++      const fingerprint = participantIds.join(',');
++      const duplicate = group.expenses.some(expense =>
++        expense.payerId === payerId &&
++        expense.amount === amount &&
++        expense.description.trim() === description &&
++        [...expense.participantIds].sort().join(',') === fingerprint
++      );
++      if (duplicate) throw new HttpError(409, 'This expense already exists.');
+       const whole = Math.trunc(amount / participantIds.length);
+       const remainder = amount - whole * participantIds.length;
+       const expense: Expense = {
+-        id: randomUUID(), createdAt: new Date().toISOString(), description: requiredLabel(body.description),
++        id: randomUUID(), createdAt: new Date().toISOString(), description,
+         payerId, participantIds, amount,
+         shares: participantIds.map((memberId, index) => ({ memberId, amount: index < remainder ? whole + 1 : whole }))
+       };

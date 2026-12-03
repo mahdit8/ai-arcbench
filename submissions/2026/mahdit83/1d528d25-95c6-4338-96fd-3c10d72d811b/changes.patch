@@ -1,0 +1,75 @@
+diff --git a/architectures/simple-monolith/server.ts b/architectures/simple-monolith/server.ts
+index cd1da4d..f5eadb1 100644
+--- a/architectures/simple-monolith/server.ts
++++ b/architectures/simple-monolith/server.ts
+@@ -101,11 +101,66 @@ http(async (req, res) => {
+         throw new HttpError(400, 'Select each participant once.');
+       }
+       const amount = entryAmount(body.amount, group.expenses);
+-      const base = Math.floor(amount / participantIds.length);
+-      const remaining = amount % participantIds.length;
++      const description = text(body.description);
++      let shares: { memberId: string; amount: number }[];
++      let percentages: { memberId: string; basisPoints: number }[] | undefined;
++      if (body.percentages !== undefined) {
++        if (!Array.isArray(body.percentages) || body.percentages.length !== participantIds.length) {
++          throw new HttpError(400, 'Percentages must have exactly one entry per participant.');
++        }
++        const bpMap = new Map<string, number>();
++        for (const entry of body.percentages) {
++          if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
++              typeof (entry as Record<string, unknown>).memberId !== 'string' ||
++              typeof (entry as Record<string, unknown>).basisPoints !== 'number') {
++            throw new HttpError(400, 'Each percentage entry must have memberId and basisPoints.');
++          }
++          const mid = (entry as Record<string, unknown>).memberId as string;
++          const bp = (entry as Record<string, unknown>).basisPoints as number;
++          if (!participantIds.includes(mid)) {
++            throw new HttpError(400, 'Percentage entry references a non-participant member.');
++          }
++          if (bpMap.has(mid)) {
++            throw new HttpError(400, 'Duplicate percentage entry for a participant.');
++          }
++          if (!Number.isInteger(bp) || bp < 1) {
++            throw new HttpError(400, 'basisPoints must be a positive integer.');
++          }
++          bpMap.set(mid, bp);
++        }
++        const totalBP = [...bpMap.values()].reduce((a, b) => a + b, 0);
++        if (totalBP !== 10000) {
++          throw new HttpError(400, 'Basis points must sum to 10,000.');
++        }
++        const floorShares = new Map<string, number>();
++        const remainders = new Map<string, number>();
++        let totalFloor = 0;
++        for (const [mid, bp] of bpMap) {
++          const scaled = amount * bp;
++          const floor = Math.floor(scaled / 10000);
++          floorShares.set(mid, floor);
++          remainders.set(mid, scaled % 10000);
++          totalFloor += floor;
++        }
++        const leftover = amount - totalFloor;
++        const byRemainder = [...participantIds].sort((a, b) => {
++          const diff = remainders.get(b)! - remainders.get(a)!;
++          return diff !== 0 ? diff : a < b ? -1 : 1;
++        });
++        const extraSet = new Set(byRemainder.slice(0, leftover));
++        shares = [...participantIds].map(mid => ({
++          memberId: mid,
++          amount: floorShares.get(mid)! + (extraSet.has(mid) ? 1 : 0)
++        }));
++        percentages = [...participantIds].map(mid => ({ memberId: mid, basisPoints: bpMap.get(mid)! }));
++      } else {
++        const base = Math.floor(amount / participantIds.length);
++        const remaining = amount % participantIds.length;
++        shares = participantIds.map((mid, index) => ({ memberId: mid, amount: base + Number(index < remaining) }));
++      }
+       record = {
+-        id, createdAt, description: text(body.description), payerId, participantIds, amount,
+-        shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
++        id, createdAt, description, payerId, participantIds, amount, shares,
++        ...(percentages !== undefined ? { percentages } : {})
+       };
+       group.expenses.push(record);
+       break;

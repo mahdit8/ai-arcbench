@@ -1,0 +1,88 @@
+diff --git a/architectures/hexagonal/core/application.ts b/architectures/hexagonal/core/application.ts
+index d0a9406..8149436 100644
+--- a/architectures/hexagonal/core/application.ts
++++ b/architectures/hexagonal/core/application.ts
+@@ -47,15 +47,76 @@ export function application(ledger: LedgerPort, identity: IdentityPort): SplitBi
+         throw new Rejection('invalid', 'Select each participant once.');
+       }
+       const amount = recordingAmount(fields.amount, group.expenses);
+-      const count = participantIds.length;
+-      const quotient = Math.floor(amount / count);
+-      const remainder = amount % count;
+-      const shares = participantIds.map((memberId, index) => ({
+-        memberId, amount: quotient + (index < remainder ? 1 : 0)
+-      }));
++
++      let shares: { memberId: string; amount: number }[];
++      let percentages: { memberId: string; basisPoints: number }[] | undefined;
++
++      if (fields.percentages !== undefined) {
++        if (!Array.isArray(fields.percentages) || fields.percentages.length !== participantIds.length) {
++          throw new Rejection('invalid', 'Percentages must have exactly one entry per participant.');
++        }
++        const percMap = new Map<string, number>();
++        for (const entry of fields.percentages as unknown[]) {
++          if (typeof entry !== 'object' || entry === null) {
++            throw new Rejection('invalid', 'Each percentage entry must be an object.');
++          }
++          const { memberId, basisPoints } = entry as Record<string, unknown>;
++          if (typeof memberId !== 'string' || !participantIds.includes(memberId)) {
++            throw new Rejection('invalid', 'Percentage memberId must match a participant.');
++          }
++          if (percMap.has(memberId)) {
++            throw new Rejection('invalid', 'Duplicate memberId in percentages.');
++          }
++          if (typeof basisPoints !== 'number' || !Number.isInteger(basisPoints) || basisPoints <= 0) {
++            throw new Rejection('invalid', 'Each basisPoints must be a positive integer.');
++          }
++          percMap.set(memberId, basisPoints);
++        }
++        for (const pid of participantIds) {
++          if (!percMap.has(pid)) {
++            throw new Rejection('invalid', 'Percentages must have exactly one entry per participant.');
++          }
++        }
++        const bpTotal = [...percMap.values()].reduce((s, v) => s + v, 0);
++        if (bpTotal !== 10000) {
++          throw new Rejection('invalid', 'Basis points must sum to 10,000.');
++        }
++
++        // Use BigInt to avoid precision loss for large amounts × basisPoints
++        const computed = participantIds.map(memberId => {
++          const bp = percMap.get(memberId)!;
++          const exact = BigInt(amount) * BigInt(bp);
++          const floor = Number(exact / 10000n);
++          const frac = Number(exact % 10000n);
++          return { memberId, floor, frac };
++        });
++
++        const leftover = amount - computed.reduce((s, e) => s + e.floor, 0);
++
++        // Distribute leftover: descending frac, tie-break ascending memberId
++        const sorted = [...computed].sort((a, b) =>
++          b.frac !== a.frac ? b.frac - a.frac : a.memberId < b.memberId ? -1 : 1
++        );
++        for (let i = 0; i < leftover; i++) sorted[i].floor += 1;
++
++        // computed is already in ascending memberId order (participantIds is sorted)
++        shares = computed.map(({ memberId, floor }) => ({ memberId, amount: floor }));
++        percentages = [...percMap.entries()]
++          .sort((a, b) => a[0] < b[0] ? -1 : 1)
++          .map(([memberId, basisPoints]) => ({ memberId, basisPoints }));
++      } else {
++        const count = participantIds.length;
++        const quotient = Math.floor(amount / count);
++        const remainder = amount % count;
++        shares = participantIds.map((memberId, index) => ({
++          memberId, amount: quotient + (index < remainder ? 1 : 0)
++        }));
++      }
++
+       const expense = {
+         id: identity.id(), createdAt: identity.now(), description: recordName(fields.description),
+-        amount, shares, participantIds, payerId
++        amount, shares, participantIds, payerId,
++        ...(percentages && { percentages })
+       };
+       ledger.update({ ...group, expenses: group.expenses.concat(expense) });
+       return expense;

@@ -1,0 +1,80 @@
+diff --git a/architectures/vertical-slice/features/add-expense.ts b/architectures/vertical-slice/features/add-expense.ts
+index 5701e16..91e3fd3 100644
+--- a/architectures/vertical-slice/features/add-expense.ts
++++ b/architectures/vertical-slice/features/add-expense.ts
+@@ -4,13 +4,50 @@ import { HttpError } from '../../../tooling/http.ts';
+ import type { Route } from '../../../tooling/routing.ts';
+ import { requiredLabel, type Data } from '../data.ts';
+ 
++function computeWeightedShares(amount: number, entries: { memberId: string; basisPoints: number }[]) {
++  const bigAmount = BigInt(amount);
++  const basis = BigInt(10000);
++  const intermediate = entries.map(({ memberId, basisPoints }) => {
++    const product = bigAmount * BigInt(basisPoints);
++    return { memberId, floor: product / basis, remainder: product % basis };
++  });
++  const leftover = Number(bigAmount - intermediate.reduce((s, e) => s + e.floor, BigInt(0)));
++  const ranked = [...intermediate].sort((a, b) =>
++    b.remainder > a.remainder ? 1 : b.remainder < a.remainder ? -1 : a.memberId < b.memberId ? -1 : 1
++  );
++  ranked.forEach((entry, i) => { if (i < leftover) entry.floor += BigInt(1); });
++  return intermediate
++    .map(({ memberId, floor }) => ({ memberId, amount: Number(floor) }))
++    .sort((a, b) => a.memberId < b.memberId ? -1 : 1);
++}
++
++function parsePercentages(raw: unknown, participantIds: string[]) {
++  if (!Array.isArray(raw)) throw new HttpError(400, 'percentages must be an array.');
++  if (raw.length !== participantIds.length) throw new HttpError(400, 'percentages must have one entry per participant.');
++  const participantSet = new Set(participantIds);
++  const seen = new Set<string>();
++  const entries = raw.map((item: unknown) => {
++    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new HttpError(400, 'Each percentage entry must be an object.');
++    const { memberId, basisPoints } = item as Record<string, unknown>;
++    if (typeof memberId !== 'string' || !participantSet.has(memberId)) throw new HttpError(400, 'Each percentage entry must reference a participant.');
++    if (seen.has(memberId)) throw new HttpError(400, 'Duplicate participant in percentages.');
++    seen.add(memberId);
++    if (typeof basisPoints !== 'number' || !Number.isInteger(basisPoints) || basisPoints < 1) {
++      throw new HttpError(400, 'Each basisPoints must be a positive integer.');
++    }
++    return { memberId, basisPoints };
++  });
++  if (entries.reduce((s, e) => s + e.basisPoints, 0) !== 10000) throw new HttpError(400, 'basisPoints must sum to 10000.');
++  return entries.sort((a, b) => a.memberId < b.memberId ? -1 : 1);
++}
++
+ export function addExpense(data: Data): Route {
+   return {
+     method: 'POST', path: '/groups/:groupId/expenses', status: 201, parseBody: true,
+     handle({ groupId, body }) {
+       const group = data.requireGroup(groupId);
+       const memberIds = new Set(group.members.map(({ id }) => id));
+-      const { payerId, amount, participantIds: requested } = body;
++      const { payerId, amount, participantIds: requested, percentages: rawPercentages } = body;
+       if (typeof payerId !== 'string' || !memberIds.has(payerId)) {
+         throw new HttpError(400, 'Select a member of this group.');
+       }
+@@ -26,12 +63,19 @@ export function addExpense(data: Data): Route {
+       if (group.expenses.reduce((total, expense) => total + expense.amount, amount) > moneyLimit) {
+         throw new HttpError(409, 'Group amount limit reached.');
+       }
+-      const whole = Math.trunc(amount / participantIds.length);
+-      const remainder = amount - whole * participantIds.length;
++      let shares: Expense['shares'];
++      let percentages: Expense['percentages'];
++      if (rawPercentages !== undefined) {
++        percentages = parsePercentages(rawPercentages, participantIds);
++        shares = computeWeightedShares(amount, percentages);
++      } else {
++        const whole = Math.trunc(amount / participantIds.length);
++        const remainder = amount - whole * participantIds.length;
++        shares = participantIds.map((memberId, index) => ({ memberId, amount: index < remainder ? whole + 1 : whole }));
++      }
+       const expense: Expense = {
+         id: randomUUID(), createdAt: new Date().toISOString(), description: requiredLabel(body.description),
+-        payerId, participantIds, amount,
+-        shares: participantIds.map((memberId, index) => ({ memberId, amount: index < remainder ? whole + 1 : whole }))
++        payerId, participantIds, amount, shares, ...(percentages !== undefined && { percentages })
+       };
+       data.update(groupId, { expenses: group.expenses.concat(expense) });
+       return expense;
