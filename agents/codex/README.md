@@ -18,7 +18,7 @@ npm run benchmark -- --agent codex --live --model EXACT_MODEL_ID \
   --output .runs/my-t001-comparison
 ```
 
-The adapter invokes `codex exec --json --full-auto --model EXACT_MODEL_ID -`, passing the task prompt on stdin and running inside the fresh per-run workspace. `--full-auto` applies file edits within a workspace-write sandbox without approval prompts. It records the CLI version, reported token usage and outcome. Keep the model, CLI version, task version, environment and isolation mode fixed when comparing architectures.
+The adapter runs `codex --ask-for-approval never exec --sandbox workspace-write --json --skip-git-repo-check --model EXACT_MODEL_ID -` on current CLIs and uses `--full-auto` on versions that advertise it. It passes the task prompt on stdin inside a fresh per-run workspace with Git metadata stored outside the workspace, and uses `--ephemeral` when available. It records the CLI version, reported token usage and outcome. Keep the model, CLI version, task version, environment and isolation mode fixed when comparing architectures.
 
 ## Known limitations (live-unconfirmed)
 

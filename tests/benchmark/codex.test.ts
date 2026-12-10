@@ -1,4 +1,4 @@
-import { deepEqual, equal, ok } from 'node:assert/strict';
+import { deepEqual, equal } from 'node:assert/strict';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -31,13 +31,11 @@ test('Codex telemetry maps usage, counts tool items and falls back to the reques
     '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1},"model":"gpt-5-codex-mini"}'
   ].join('\n'), 'gpt-5-codex');
   deepEqual(withModel.models, ['gpt-5-codex-mini']);
-  // cliArgs runs exec, requests JSON and the full-auto sandbox, and reads the prompt from stdin.
-  const args = cliArgs('gpt-5-codex');
-  equal(args[0], 'exec');
-  ok(args.includes('--json') && args.includes('--full-auto'));
-  equal(args[args.indexOf('--model') + 1], 'gpt-5-codex');
-  equal(args.at(-1), '-');
-  ok(!args.includes('--dangerously-bypass-approvals-and-sandbox'));
+  deepEqual(cliArgs('gpt-5-codex', true, false),
+    ['exec', '--full-auto', '--json', '--skip-git-repo-check', '--model', 'gpt-5-codex', '-']);
+  deepEqual(cliArgs('gpt-6.2-sol', false, true),
+    ['--ask-for-approval', 'never', 'exec', '--sandbox', 'workspace-write', '--json', '--skip-git-repo-check', '--ephemeral',
+      '--model', 'gpt-6.2-sol', '-']);
 });
 
 test('the codex adapter runs non-interactively in a scoped workspace and captures its edit', async t => {
@@ -52,10 +50,11 @@ test('the codex adapter runs non-interactively in a scoped workspace and capture
     '#!/usr/bin/env node',
     'const { existsSync, readFileSync, writeFileSync } = require("node:fs");',
     'const args = process.argv.slice(2);',
-    'if (args[0] === "--version") { console.log("codex-cli 0.44.0"); process.exit(0); }',
-    'if (args[0] === "exec" && args[1] === "--help") { console.log("--json --full-auto --model --sandbox"); process.exit(0); }',
+    'if (args[0] === "--version") { console.log("codex-cli 0.176.0"); process.exit(0); }',
+    'if (args[0] === "exec" && args[1] === "--help") { console.log("--json --model --sandbox --ephemeral --skip-git-repo-check"); process.exit(0); }',
     'const model = args[args.indexOf("--model") + 1];',
-    'if (args[0] !== "exec" || !args.includes("--json") || !args.includes("--full-auto") ||',
+    'if (args.slice(0, 5).join(" ") !== "--ask-for-approval never exec --sandbox workspace-write" ||',
+    '    !args.includes("--json") || !args.includes("--ephemeral") || !args.includes("--skip-git-repo-check") ||',
     '    model !== "gpt-5-codex" || args[args.length - 1] !== "-" || readFileSync(0, "utf8") !== "Fixture prompt" ||',
     '    !existsSync("architectures/layered/server.ts") || existsSync("architectures/clean") || existsSync("tests")) process.exit(12);',
     'writeFileSync("architectures/layered/codex-fixture.ts", "export const fixture = true;");',
@@ -66,7 +65,7 @@ test('the codex adapter runs non-interactively in a scoped workspace and capture
     ''
   ].join('\n'), { mode: 0o755 });
   const adapter = await codex(executable).prepare();
-  equal(adapter.version, '0.44.0');
+  equal(adapter.version, '0.176.0');
   const result = await adapter.run({ model: 'gpt-5-codex', prompt: 'Fixture prompt', root: candidate.root,
     profile: 'layered', id: 'fixture', timeoutMs: 1000, signal: new AbortController().signal });
   equal(result.outcome, 'completed');

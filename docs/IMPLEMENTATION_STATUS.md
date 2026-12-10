@@ -43,6 +43,10 @@ NOR-24 implements fresh target workspaces, deterministic scheduling, patch captu
 
 Final framework verification passed `npm run check` and all 22 local tests, including the fake CLI and isolation metadata checks. The offline matrix produced the expected 18 acceptance rejections with passing baseline, architecture and scope checks, plus three passing reference attempts. All 21 artifacts validated and the results table stayed empty.
 
+### Codex CLI compatibility
+
+The Codex adapter supports current CLI versions that use an explicit workspace-write sandbox and versions that advertise `--full-auto`. It starts sessions in ArcBench's temporary source directories, where Git metadata lives separately, and uses ephemeral sessions when supported. TypeScript checks and all 28 tests passed. A signed-in Codex CLI 0.176.0-alpha.10 probe created a file in a scratch workspace and returned usage events.
+
 ## M4 — Contributions and results
 
 NOR-25 adds versioned schemas, strict artifact and Git-blob validation, scope-limited patch application and a read-only submission CI workflow. NOR-26 adds deterministic aggregated JSON, CSV, Markdown and README reporting. The checked-in results are empty because only synthetic runs exist. The complete 19-test local suite passed, along with local validation of three real offline-run artifact bundles and both workflow YAML files. Hosted Actions checks submitted patches without executing them. Local evaluation is limited to the participant’s own or trusted code.
