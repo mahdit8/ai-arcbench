@@ -24,13 +24,23 @@ npm run benchmark -- --agent mock --task all --architecture simple-monolith --mo
 
 A request to "do a contributor run", "help with the benchmark" or "run ArcBench and submit results" asks for the full flow below. That request authorizes the live run. Ask once before pushing or opening a pull request.
 
-1. **Model.** Use the exact model ID the person names. Otherwise ask once which one, and default to `claude-opus-4-8` or `claude-sonnet-4-6` to match existing results and because they reliably pass; smaller models can run for hours and pass nothing. Use that model for the whole batch.
-2. **Setup.** Use Node from `.nvmrc`, run `npm ci`, and check `claude --version` and `claude auth status`. If Claude Code is not signed in, ask the person to run `claude auth login`. The workspace for each run is built with `git archive` from the task's pinned baseline commit, so the checkout must contain it: on a shallow clone run `git fetch --unshallow` first.
+**Use the adapter for the agent you are — do not default to Claude.** Any registered agent can contribute. Run `npm run benchmark -- --list-agents` for the adapter slugs, pick the one matching the agent running this flow, and read that adapter's guide for its exact command, authentication and gotchas.
+
+| Agent | `--agent` slug | Guide |
+| --- | --- | --- |
+| Claude Code | `claude-code` | [agents/claude-code/README.md](agents/claude-code/README.md) |
+| OpenAI Codex | `codex` | [agents/codex/README.md](agents/codex/README.md) |
+| another registered agent | run `--list-agents` | `agents/<slug>/README.md` |
+
+No adapter for your agent yet? Add one first — see [Add Codex, Gemini CLI or another agent](agents/README.md).
+
+1. **Model.** Use the exact model ID the person names. Otherwise ask once which model *your* agent should use, and pick one that reliably completes the tasks (smaller or faster models can run for hours and pass nothing). Use that model for the whole batch.
+2. **Setup.** Use Node from `.nvmrc`, run `npm ci`, and confirm your own agent's CLI is installed and signed in (its `--version` and login flow, per your adapter guide). The workspace for each run is built with `git archive` from the task's pinned baseline commit, so the checkout must contain it: on a shallow clone run `git fetch --unshallow` first.
 3. **Offline checks.** Run the two mock benchmark commands above. Stop and report if a check behaves differently than described.
-4. **Live run.** Tell the person it runs unattended for a few hours (longer for slower models), then run it with their GitHub handle and today's date in the seed. Set `ANTHROPIC_SMALL_FAST_MODEL` to the same model ID: the CLI otherwise invokes a background helper model, which makes the observed model impure and fails every run's exact-model check.
+4. **Live run.** Tell the person it runs unattended for a few hours (longer for slower models), then run it with your adapter slug, your model, their GitHub handle and today's date in the seed. Apply any agent-specific environment your adapter guide lists (for example, Claude Code needs `ANTHROPIC_SMALL_FAST_MODEL=MODEL_ID` so a background helper model does not fail the exact-model check).
 
    ```sh
-   ANTHROPIC_SMALL_FAST_MODEL=MODEL_ID npm run benchmark -- --agent claude-code --live --model MODEL_ID \
+   npm run benchmark -- --agent SLUG --live --model MODEL_ID \
      --task all --task-version 0.3.0 --architecture all --repeat 3 \
      --seed HANDLE-YYYYMMDD --output .runs/HANDLE-YYYYMMDD
    ```

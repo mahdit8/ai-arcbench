@@ -15,12 +15,12 @@ The local adapter uses the installed Claude Code CLI and its existing sign-in. D
 Replace `EXACT_MODEL_ID` with your selected model identifier. This starts real model requests. The example retains local files for submission on a released task version. Omit `--output` for a terminal-only development check.
 
 ```sh
-npm run benchmark -- --agent claude-code --live --model EXACT_MODEL_ID \
+ANTHROPIC_SMALL_FAST_MODEL=EXACT_MODEL_ID npm run benchmark -- --agent claude-code --live --model EXACT_MODEL_ID \
   --task T001 --task-version 0.3.0 --architecture all --repeat 3 --seed my-t001-comparison \
   --output .runs/my-t001-comparison
 ```
 
-Use `--task all` for the full set. Keep the model, CLI version, task version, environment and isolation mode fixed when comparing architectures. Each run starts fresh. The local adapter uses print mode with stream JSON, safe mode, file tools and disabled session persistence. It sets `--permission-mode acceptEdits`, so a headless run can apply file edits inside its fresh workspace without approving shell commands. Managed policies can still deny edits. It records the CLI version, model evidence, reported usage, permission mode and denial count when available. Unknown values appear as N/A. If a policy denies edits in a headless run, the resulting attempt may fail acceptance. Compare runs with the same reported mode, CLI version and effective policies. See [benchmark runtime](../../benchmark/README.md) for the workspace limits. The documented CLI protocol and fixture behavior were checked offline. Live authentication and provider responses have not been verified by the project.
+Set `ANTHROPIC_SMALL_FAST_MODEL` to the same model ID as shown. The CLI otherwise invokes a background helper model for small tasks, which makes the observed model impure and fails every run's exact-model check. Use `--task all` for the full set. Keep the model, CLI version, task version, environment and isolation mode fixed when comparing architectures. Each run starts fresh. The local adapter uses print mode with stream JSON, safe mode, file tools and disabled session persistence. It sets `--permission-mode acceptEdits`, so a headless run can apply file edits inside its fresh workspace without approving shell commands. Managed policies can still deny edits. It records the CLI version, model evidence, reported usage, permission mode and denial count when available. Unknown values appear as N/A. If a policy denies edits in a headless run, the resulting attempt may fail acceptance. Compare runs with the same reported mode, CLI version and effective policies. See [benchmark runtime](../../benchmark/README.md) for the workspace limits. The documented CLI protocol and fixture behavior were checked offline. Live authentication and provider responses have not been verified by the project.
 
 ## Validate and share results
 
