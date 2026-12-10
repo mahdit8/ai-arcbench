@@ -2,7 +2,7 @@
 
 Agents working on the benchmark follow `AGENTS.md`. Use terminal-only offline verification during development by omitting `--output`. Official result preparation is limited to passing runs on released task versions. Keep failure diagnostics local.
 
-Use `npm run benchmark -- --list-agents` to see the configured adapters. `mock` exercises the offline workflow. [Claude Code](claude-code/README.md) is the first provider adapter.
+Use `npm run benchmark -- --list-agents` to see the configured adapters. `mock` exercises the offline workflow. [Claude Code](claude-code/README.md) is the first provider adapter; [Codex](codex/README.md) is also registered.
 
 ## Add Codex, Gemini CLI or another agent
 
