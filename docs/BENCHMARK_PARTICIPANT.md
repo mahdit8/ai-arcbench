@@ -32,6 +32,8 @@ Hold the agent, exact model, tool settings and task version fixed across archite
 
 ## Orchestrator prompt to copy
 
+To contribute with a coding agent, clone the repo and ask it to "do a contributor run". It follows [Contributor run](../README.md#contributor-run) from setup to pull request. For a custom design, use this prompt instead:
+
 > Read AGENTS.md, docs/BENCHMARK_PARTICIPANT.md and the selected adapter guide. Use the offline example without `--output` unless I request a real run or saved local diagnostics. For a participant-authorized run, use the task version, exact model, architectures, repeat count and seed I supply. Report failed checks in chat. Prepare a public batch only when I request it, its version is released and it contains passing runs. Keep failed artifacts local and ask for explicit authorization before publishing.
 
 Manually orchestrated experiments must be identified as human/manual. The automatic submission path covers recorded adapter runs. If you run an agent manually, keep it separate and treat unsupported metrics as unknown. Agent self-estimates are not measured telemetry.

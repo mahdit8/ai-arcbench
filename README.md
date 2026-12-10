@@ -20,6 +20,27 @@ npm run benchmark -- --agent mock --task all --architecture simple-monolith --mo
 - In the reference benchmark, all three tasks should pass with the supplied fixture. If a required check fails, report the command, task, architecture and check that failed. Report the outcome in chat.
 - Use terminal-only output for a routine check. Use `--output .runs/<name>` if asked to save local diagnostics. Run a live experiment or push changes only with explicit authorization. For a live comparison, hold the task version, agent, exact model and settings fixed across architectures. Official submissions accept passing runs from released task versions only. [Participant workflow](docs/BENCHMARK_PARTICIPANT.md)
 
+### Contributor run
+
+A request to "do a contributor run", "help with the benchmark" or "run ArcBench and submit results" asks for the full flow below. That request authorizes the live run. Ask once before pushing or opening a pull request.
+
+1. **Model.** Use the exact model ID the person names. Otherwise ask once which one, and default to `claude-opus-4-8` or `claude-sonnet-4-6` to match existing results and because they reliably pass; smaller models can run for hours and pass nothing. Use that model for the whole batch.
+2. **Setup.** Use Node from `.nvmrc`, run `npm ci`, and check `claude --version` and `claude auth status`. If Claude Code is not signed in, ask the person to run `claude auth login`. The workspace for each run is built with `git archive` from the task's pinned baseline commit, so the checkout must contain it: on a shallow clone run `git fetch --unshallow` first.
+3. **Offline checks.** Run the two mock benchmark commands above. Stop and report if a check behaves differently than described.
+4. **Live run.** Tell the person it runs unattended for a few hours (longer for slower models), then run it with their GitHub handle and today's date in the seed. Set `ANTHROPIC_SMALL_FAST_MODEL` to the same model ID: the CLI otherwise invokes a background helper model, which makes the observed model impure and fails every run's exact-model check.
+
+   ```sh
+   ANTHROPIC_SMALL_FAST_MODEL=MODEL_ID npm run benchmark -- --agent claude-code --live --model MODEL_ID \
+     --task all --task-version 0.3.0 --architecture all --repeat 3 \
+     --seed HANDLE-YYYYMMDD --output .runs/HANDLE-YYYYMMDD
+   ```
+
+   `--task all --architecture all` records one batch. Do not edit the workspace or help the agent during the run.
+5. **Report.** Show passed and failed counts for each task and architecture from the printed batch report. Keep failed artifacts local.
+6. **Submit.** If any run passed, follow the [contribution guide](CONTRIBUTING.md#benchmark-runs): fork if needed, branch, validate and `--prepare` the batch, and check the patches for private data. Ask once, then commit only `submissions/`, push to the person's fork, and open a pull request to `mahdit83/ai-arcbench` with the generated title and body. Use `gh` if it is signed in. Otherwise give the person the remaining commands. If nothing passed, submit nothing and say so.
+
+If a step fails: a silent `runner_error` on a fresh workspace usually means a shallow checkout (see step 2). If `--prepare` reports "not open for public results", the task version is not listed in `benchmark/released-task-versions.json`; stop and tell the owner rather than changing the released set.
+
 For a requested code change, keep the backends independent and the shared API compatible. Run the relevant checks again, and update [implementation status](docs/IMPLEMENTATION_STATUS.md) with the verified outcome.
 
 ## How the benchmark works
