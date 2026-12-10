@@ -1,3 +1,36 @@
 # Accepted attempts
 
-No eligible runs have been accepted yet.
+| Run | Task | Architecture | Agent/version | Model | Implementation tokens | Test tokens | Combined tokens | Wall ms | Outcome |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| [1093bd34-b69c-4400-ba34-9885d395eaf4](../submissions/2026/mahdit83/1093bd34-b69c-4400-ba34-9885d395eaf4/summary.md) | T007 | hexagonal | claude-code/2.1.185 | claude-opus-4-8 | 394797 | 0 | 394797 | 207126 | passed |
+| [17480e46-5ee6-4ca3-b30c-1096983a2512](../submissions/2026/mahdit83/17480e46-5ee6-4ca3-b30c-1096983a2512/summary.md) | T007 | clean | claude-code/2.1.185 | claude-sonnet-4-6 | 304031 | 0 | 304031 | 247674 | passed |
+| [1d528d25-95c6-4338-96fd-3c10d72d811b](../submissions/2026/mahdit83/1d528d25-95c6-4338-96fd-3c10d72d811b/summary.md) | T001 | simple-monolith | claude-code/2.1.185 | claude-sonnet-4-6 | 73829 | 0 | 73829 | 90094 | passed |
+| [1eec609e-ec12-44de-a2df-c7e20c7f1266](../submissions/2026/mahdit83/1eec609e-ec12-44de-a2df-c7e20c7f1266/summary.md) | T015 | hexagonal | claude-code/2.1.185 | claude-opus-4-8 | 44977 | 0 | 44977 | 41721 | passed |
+| [2413aa39-0c13-4107-938a-c7a4e7d13be7](../submissions/2026/mahdit83/2413aa39-0c13-4107-938a-c7a4e7d13be7/summary.md) | T007 | layered | claude-code/2.1.185 | claude-sonnet-4-6 | 226563 | 0 | 226563 | 176861 | passed |
+| [28b1ed69-d0e5-4024-a0e0-634d53181b37](../submissions/2026/mahdit83/28b1ed69-d0e5-4024-a0e0-634d53181b37/summary.md) | T015 | layered | claude-code/2.1.185 | claude-opus-4-8 | 57934 | 0 | 57934 | 45290 | passed |
+| [290028ba-86e8-43c3-92d5-5300336e384c](../submissions/2026/mahdit83/290028ba-86e8-43c3-92d5-5300336e384c/summary.md) | T007 | modular-monolith | claude-code/2.1.185 | claude-sonnet-4-6 | 211084 | 0 | 211084 | 253879 | passed |
+| [2f149443-bd6d-4496-890b-f660634df5d6](../submissions/2026/mahdit83/2f149443-bd6d-4496-890b-f660634df5d6/summary.md) | T015 | simple-monolith | claude-code/2.1.185 | claude-sonnet-4-6 | 49888 | 0 | 49888 | 72343 | passed |
+| [3dc31762-b3b4-489b-b87b-98ff1fdd84e6](../submissions/2026/mahdit83/3dc31762-b3b4-489b-b87b-98ff1fdd84e6/summary.md) | T001 | modular-monolith | claude-code/2.1.185 | claude-opus-4-8 | 69431 | 0 | 69431 | 66653 | passed |
+| [3f6c7639-4225-48e5-8dbc-531b6275cf29](../submissions/2026/mahdit83/3f6c7639-4225-48e5-8dbc-531b6275cf29/summary.md) | T001 | layered | claude-code/2.1.185 | claude-opus-4-8 | 70678 | 0 | 70678 | 76285 | passed |
+| [415729c3-238a-4e01-bc45-9718142dab9c](../submissions/2026/mahdit83/415729c3-238a-4e01-bc45-9718142dab9c/summary.md) | T001 | clean | claude-code/2.1.185 | claude-sonnet-4-6 | 69414 | 0 | 69414 | 83423 | passed |
+| [447a9142-a49b-4bb3-b9f2-98d38b6185f7](../submissions/2026/mahdit83/447a9142-a49b-4bb3-b9f2-98d38b6185f7/summary.md) | T007 | hexagonal | claude-code/2.1.185 | claude-sonnet-4-6 | 336659 | 0 | 336659 | 261515 | passed |
+| [482d3660-9588-4ec6-bdcb-5deb4175d18d](../submissions/2026/mahdit83/482d3660-9588-4ec6-bdcb-5deb4175d18d/summary.md) | T001 | clean | claude-code/2.1.185 | claude-opus-4-8 | 64668 | 0 | 64668 | 82294 | passed |
+| [4ae735a1-fc6a-4ad6-8900-fd6de5fa4dae](../submissions/2026/mahdit83/4ae735a1-fc6a-4ad6-8900-fd6de5fa4dae/summary.md) | T007 | clean | claude-code/2.1.185 | claude-opus-4-8 | 319577 | 0 | 319577 | 226164 | passed |
+| [51b4835a-2c12-4d10-918e-3383e71bba23](../submissions/2026/mahdit83/51b4835a-2c12-4d10-918e-3383e71bba23/summary.md) | T001 | vertical-slice | claude-code/2.1.185 | claude-sonnet-4-6 | 95104 | 0 | 95104 | 102417 | passed |
+| [5d4bc693-f7cc-4ee0-84ad-3d80507f3b6d](../submissions/2026/mahdit83/5d4bc693-f7cc-4ee0-84ad-3d80507f3b6d/summary.md) | T001 | vertical-slice | claude-code/2.1.185 | claude-opus-4-8 | 140617 | 0 | 140617 | 93239 | passed |
+| [712674b6-c010-44bf-91bd-f6fdf548baaf](../submissions/2026/mahdit83/712674b6-c010-44bf-91bd-f6fdf548baaf/summary.md) | T007 | modular-monolith | claude-code/2.1.185 | claude-opus-4-8 | 216101 | 0 | 216101 | 239474 | passed |
+| [736689eb-891b-43ef-8243-8c71b56b0a79](../submissions/2026/mahdit83/736689eb-891b-43ef-8243-8c71b56b0a79/summary.md) | T015 | modular-monolith | claude-code/2.1.185 | claude-sonnet-4-6 | 59358 | 0 | 59358 | 71540 | passed |
+| [98b3e0be-cb9a-4d0a-8dab-e54038a0f00f](../submissions/2026/mahdit83/98b3e0be-cb9a-4d0a-8dab-e54038a0f00f/summary.md) | T001 | simple-monolith | claude-code/2.1.185 | claude-opus-4-8 | 54620 | 0 | 54620 | 50594 | passed |
+| [9cf5e99a-eaf1-475f-a80e-eac53db287d4](../submissions/2026/mahdit83/9cf5e99a-eaf1-475f-a80e-eac53db287d4/summary.md) | T007 | layered | claude-code/2.1.185 | claude-opus-4-8 | 253366 | 0 | 253366 | 168120 | passed |
+| [a819f09e-be31-4169-b9cc-470fb009f482](../submissions/2026/mahdit83/a819f09e-be31-4169-b9cc-470fb009f482/summary.md) | T001 | hexagonal | claude-code/2.1.185 | claude-sonnet-4-6 | 91497 | 0 | 91497 | 138548 | passed |
+| [b9e98c32-c3d8-43e5-9616-4ddfb6aaf4e7](../submissions/2026/mahdit83/b9e98c32-c3d8-43e5-9616-4ddfb6aaf4e7/summary.md) | T015 | clean | claude-code/2.1.185 | claude-opus-4-8 | 75054 | 0 | 75054 | 77648 | passed |
+| [bcd3b421-c8bc-44e6-a104-21fee08cd67c](../submissions/2026/mahdit83/bcd3b421-c8bc-44e6-a104-21fee08cd67c/summary.md) | T007 | simple-monolith | claude-code/2.1.185 | claude-sonnet-4-6 | 111077 | 0 | 111077 | 153281 | passed |
+| [c8b27505-f782-4070-9de1-6e0a65b77861](../submissions/2026/mahdit83/c8b27505-f782-4070-9de1-6e0a65b77861/summary.md) | T015 | simple-monolith | claude-code/2.1.185 | claude-opus-4-8 | 47195 | 0 | 47195 | 38741 | passed |
+| [cfc1cf3b-d8c9-4f19-8f39-57b14024e68c](../submissions/2026/mahdit83/cfc1cf3b-d8c9-4f19-8f39-57b14024e68c/summary.md) | T015 | modular-monolith | claude-code/2.1.185 | claude-opus-4-8 | 42838 | 0 | 42838 | 41779 | passed |
+| [d160c19d-9359-4ac4-a474-6bb5eebba52b](../submissions/2026/mahdit83/d160c19d-9359-4ac4-a474-6bb5eebba52b/summary.md) | T015 | vertical-slice | claude-code/2.1.185 | claude-opus-4-8 | 49341 | 0 | 49341 | 45701 | passed |
+| [dde49c3c-1c69-44f7-bfe1-1b057ebbf9e8](../submissions/2026/mahdit83/dde49c3c-1c69-44f7-bfe1-1b057ebbf9e8/summary.md) | T007 | vertical-slice | claude-code/2.1.185 | claude-opus-4-8 | 431305 | 0 | 431305 | 306506 | passed |
+| [e0dcaab9-424c-4b70-98e1-c698824c3415](../submissions/2026/mahdit83/e0dcaab9-424c-4b70-98e1-c698824c3415/summary.md) | T001 | hexagonal | claude-code/2.1.185 | claude-opus-4-8 | 147735 | 0 | 147735 | 100337 | passed |
+| [e7578f9f-4cba-4d94-8d70-7736cd9c4cf3](../submissions/2026/mahdit83/e7578f9f-4cba-4d94-8d70-7736cd9c4cf3/summary.md) | T007 | simple-monolith | claude-code/2.1.185 | claude-opus-4-8 | 271920 | 0 | 271920 | 202213 | passed |
+| [e9a1c152-53f5-4de2-844b-f67bddc51f39](../submissions/2026/mahdit83/e9a1c152-53f5-4de2-844b-f67bddc51f39/summary.md) | T015 | hexagonal | claude-code/2.1.185 | claude-sonnet-4-6 | 99612 | 0 | 99612 | 114046 | passed |
+| [eb80cc6c-fabd-4cba-b8fa-afeadd40e621](../submissions/2026/mahdit83/eb80cc6c-fabd-4cba-b8fa-afeadd40e621/summary.md) | T001 | modular-monolith | claude-code/2.1.185 | claude-sonnet-4-6 | 77913 | 0 | 77913 | 76615 | passed |
+| [fdc04449-e725-4665-8a6e-2d51435301c7](../submissions/2026/mahdit83/fdc04449-e725-4665-8a6e-2d51435301c7/summary.md) | T007 | vertical-slice | claude-code/2.1.185 | claude-sonnet-4-6 | 280619 | 0 | 280619 | 262807 | passed |

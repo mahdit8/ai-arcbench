@@ -1,0 +1,69 @@
+diff --git a/architectures/clean/entities/group.ts b/architectures/clean/entities/group.ts
+index 8beb2f2..70434f9 100644
+--- a/architectures/clean/entities/group.ts
++++ b/architectures/clean/entities/group.ts
+@@ -69,9 +69,63 @@ export function defineExpense(ledger: Ledger, input: Record<string, unknown>, id
+     throw new RuleError('invalid', 'Select each participant once.');
+   }
+   const amount = amountWithRoom(input.amount, ledger.expenses);
++  const description = label(input.description);
++
++  if (input.percentages !== undefined) {
++    if (!Array.isArray(input.percentages) || input.percentages.length !== participantIds.length) {
++      throw new RuleError('invalid', 'Percentages must have exactly one entry per participant.');
++    }
++    const seenIds = new Set<string>();
++    const entries: { memberId: string; basisPoints: number }[] = [];
++    for (const entry of input.percentages) {
++      if (typeof entry !== 'object' || entry === null) {
++        throw new RuleError('invalid', 'Each percentage entry must be an object.');
++      }
++      const memberId = groupMember(ledger, (entry as Record<string, unknown>).memberId);
++      if (!participantIds.includes(memberId)) {
++        throw new RuleError('invalid', 'Percentage entries must correspond to participants.');
++      }
++      if (seenIds.has(memberId)) {
++        throw new RuleError('invalid', 'Duplicate percentage entry for a participant.');
++      }
++      seenIds.add(memberId);
++      const basisPoints = (entry as Record<string, unknown>).basisPoints;
++      if (typeof basisPoints !== 'number' || !Number.isInteger(basisPoints) || basisPoints <= 0) {
++        throw new RuleError('invalid', 'Each basisPoints value must be a positive integer.');
++      }
++      entries.push({ memberId, basisPoints });
++    }
++    if (entries.reduce((sum, e) => sum + e.basisPoints, 0) !== 10000) {
++      throw new RuleError('invalid', 'Basis points must sum to 10,000.');
++    }
++
++    const withFloors = entries.map(e => ({
++      memberId: e.memberId,
++      basisPoints: e.basisPoints,
++      floor: Math.floor(amount * e.basisPoints / 10000),
++      remainder: (amount * e.basisPoints) % 10000
++    }));
++    const leftover = amount - withFloors.reduce((sum, e) => sum + e.floor, 0);
++    const bonuses = new Set(
++      [...withFloors]
++        .sort((a, b) => b.remainder !== a.remainder ? b.remainder - a.remainder : a.memberId.localeCompare(b.memberId))
++        .slice(0, leftover)
++        .map(e => e.memberId)
++    );
++
++    const sortedEntries = [...entries].sort((a, b) => a.memberId.localeCompare(b.memberId));
++    const floorMap = new Map(withFloors.map(e => [e.memberId, e.floor]));
++    const percentages = sortedEntries.map(e => ({ memberId: e.memberId, basisPoints: e.basisPoints }));
++    const shares = sortedEntries.map(e => ({
++      memberId: e.memberId,
++      amount: floorMap.get(e.memberId)! + (bonuses.has(e.memberId) ? 1 : 0)
++    }));
++    return { ...identity, description, payerId, participantIds, amount, shares, percentages };
++  }
++
+   const size = participantIds.length;
+   return {
+-    ...identity, description: label(input.description), payerId, participantIds, amount,
++    ...identity, description, payerId, participantIds, amount,
+     shares: participantIds.map((memberId, index) => ({
+       memberId, amount: Math.floor((amount + size - 1 - index) / size)
+     }))

@@ -1,0 +1,225 @@
+diff --git a/architectures/modular-monolith/modules/balances/index.ts b/architectures/modular-monolith/modules/balances/index.ts
+index 12a890e..8c3c15b 100644
+--- a/architectures/modular-monolith/modules/balances/index.ts
++++ b/architectures/modular-monolith/modules/balances/index.ts
+@@ -1,4 +1,4 @@
+-import type { Expenses } from '../expenses/index.ts';
++import type { ExpenseRecord, Expenses } from '../expenses/index.ts';
+ import type { Groups } from '../groups/index.ts';
+ import type { SettlementHistory } from '../settlements/index.ts';
+ 
+@@ -7,7 +7,8 @@ export function balancesModule(groups: Pick<Groups, 'members'>, expenses: Pick<E
+     forGroup(id: string) {
+       const balances = new Map(groups.members(id).map(member => [member.id, 0]));
+       const post = (id: string, amount: number) => balances.set(id, balances.get(id)! + amount);
+-      for (const { payerId, amount, shares } of expenses.history(id)) {
++      for (const { payerId, amount, shares, reversedAt } of expenses.history(id) as ExpenseRecord[]) {
++        if (reversedAt) continue;
+         post(payerId, amount);
+         for (const share of shares) post(share.memberId, -share.amount);
+       }
+diff --git a/architectures/modular-monolith/modules/expenses/index.ts b/architectures/modular-monolith/modules/expenses/index.ts
+index b9e400c..6a32a15 100644
+--- a/architectures/modular-monolith/modules/expenses/index.ts
++++ b/architectures/modular-monolith/modules/expenses/index.ts
+@@ -4,38 +4,80 @@ import { ModuleError } from '../../errors.ts';
+ import type { State } from '../../state.ts';
+ import type { Groups } from '../groups/index.ts';
+ 
++// A reversed expense stays in history but no longer contributes to balances or the cap.
++export type ExpenseRecord = Expense & { reversedAt?: string };
++
++function activeTotal(history: ExpenseRecord[], excludeId?: string) {
++  return history.reduce(
++    (sum, entry) => (entry.reversedAt || entry.id === excludeId ? sum : sum + entry.amount),
++    0
++  );
++}
++
+ export function expensesModule(store: State['expenses'], groups: Pick<Groups, 'members'>) {
++  const read = (groupId: string) => store.read(groupId) as ExpenseRecord[];
++
++  function build(groupId: string, input: Record<string, unknown>) {
++    const members = new Set(groups.members(groupId).map(member => member.id));
++    const { payerId, participantIds: selection, amount } = input;
++    if (typeof payerId !== 'string' || !members.has(payerId)) throw new ModuleError(400, 'Select a member of this group.');
++    if (!Array.isArray(selection) || !selection.length) throw new ModuleError(400, 'Select participants.');
++    const participantIds: string[] = [];
++    for (const id of selection) {
++      if (typeof id !== 'string' || !members.has(id)) throw new ModuleError(400, 'Select a member of this group.');
++      participantIds.push(id);
++    }
++    if (new Set(participantIds).size !== participantIds.length) throw new ModuleError(400, 'Select each participant once.');
++    participantIds.sort();
++
++    if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0 || amount > moneyLimit) {
++      throw new ModuleError(400, 'Enter a positive integer amount within the limit.');
++    }
++    const description = typeof input.description === 'string' ? input.description.trim() : '';
++    if (!description || Array.from(description).length > 100) throw new ModuleError(400, 'Enter 1–100 characters.');
++
++    let extra = amount % participantIds.length;
++    const equalShare = (amount - extra) / participantIds.length;
++    const shares = participantIds.map(memberId => ({ memberId, amount: equalShare + Number(extra-- > 0) }));
++    return { description, payerId, participantIds, amount, shares };
++  }
++
++  function locate(groupId: string, expenseId: string) {
++    const history = read(groupId);
++    const existing = history.find(entry => entry.id === expenseId);
++    if (!existing) throw new ModuleError(404, 'Expense not found.');
++    return { history, existing };
++  }
++
+   return {
+     history: store.read,
+     record(groupId: string, input: Record<string, unknown>) {
+-      const members = new Set(groups.members(groupId).map(member => member.id));
+-      const history = store.read(groupId);
+-      const { payerId, participantIds: selection, amount } = input;
+-      if (typeof payerId !== 'string' || !members.has(payerId)) throw new ModuleError(400, 'Select a member of this group.');
+-      if (!Array.isArray(selection) || !selection.length) throw new ModuleError(400, 'Select participants.');
+-      const participantIds: string[] = [];
+-      for (const id of selection) {
+-        if (typeof id !== 'string' || !members.has(id)) throw new ModuleError(400, 'Select a member of this group.');
+-        participantIds.push(id);
+-      }
+-      if (new Set(participantIds).size !== participantIds.length) throw new ModuleError(400, 'Select each participant once.');
+-      participantIds.sort();
+-
+-      if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0 || amount > moneyLimit) {
+-        throw new ModuleError(400, 'Enter a positive integer amount within the limit.');
+-      }
+-      if (history.reduce((sum, entry) => sum + entry.amount, amount) > moneyLimit) {
++      const history = read(groupId);
++      const fields = build(groupId, input);
++      if (activeTotal(history) + fields.amount > moneyLimit) {
+         throw new ModuleError(409, 'Group amount limit reached.');
+       }
+-      const description = typeof input.description === 'string' ? input.description.trim() : '';
+-      if (!description || Array.from(description).length > 100) throw new ModuleError(400, 'Enter 1–100 characters.');
+-
+-      let extra = amount % participantIds.length;
+-      const equalShare = (amount - extra) / participantIds.length;
+-      const shares = participantIds.map(memberId => ({ memberId, amount: equalShare + Number(extra-- > 0) }));
+-      const expense: Expense = { id: randomUUID(), createdAt: new Date().toISOString(), description, payerId, participantIds, amount, shares };
++      const expense: ExpenseRecord = { id: randomUUID(), createdAt: new Date().toISOString(), ...fields };
+       store.save(groupId, [...history, expense]);
+       return expense;
++    },
++    replace(groupId: string, expenseId: string, input: Record<string, unknown>) {
++      const { history, existing } = locate(groupId, expenseId);
++      if (existing.reversedAt) throw new ModuleError(409, 'Reversed expenses cannot be edited.');
++      const fields = build(groupId, input);
++      if (activeTotal(history, expenseId) + fields.amount > moneyLimit) {
++        throw new ModuleError(409, 'Group amount limit reached.');
++      }
++      const updated: ExpenseRecord = { id: existing.id, createdAt: existing.createdAt, ...fields };
++      store.save(groupId, history.map(entry => (entry.id === expenseId ? updated : entry)));
++      return updated;
++    },
++    reverse(groupId: string, expenseId: string) {
++      const { history, existing } = locate(groupId, expenseId);
++      if (existing.reversedAt) throw new ModuleError(409, 'Expense is already reversed.');
++      const reversed: ExpenseRecord = { ...existing, reversedAt: new Date().toISOString() };
++      store.save(groupId, history.map(entry => (entry.id === expenseId ? reversed : entry)));
++      return reversed;
+     }
+   };
+ }
+diff --git a/architectures/modular-monolith/server.ts b/architectures/modular-monolith/server.ts
+index 015bb99..9bd6a0d 100644
+--- a/architectures/modular-monolith/server.ts
++++ b/architectures/modular-monolith/server.ts
+@@ -1,5 +1,4 @@
+-import { HttpError } from '../../tooling/http.ts';
+-import { serveRoutes, type Route } from '../../tooling/routing.ts';
++import { http, HttpError, json, jsonBody } from '../../tooling/http.ts';
+ import { backendOptions } from '../../tooling/storage.ts';
+ import { balancesModule } from './modules/balances/index.ts';
+ import { expensesModule } from './modules/expenses/index.ts';
+@@ -17,32 +16,67 @@ const settlements = settlementHistory(state.settlements);
+ const balances = balancesModule(groups, expenses, settlements);
+ const settlement = settlementWriter(state.settlements, balances);
+ 
++type Params = Record<string, string>;
++type Route = {
++  method: string;
++  path: string;
++  status: 200 | 201;
++  parseBody?: boolean;
++  handle: (params: Params, body: Record<string, unknown>) => unknown;
++};
++
++// serveRoutes (tooling) only matches a single :groupId segment on GET/POST, so the
++// edit and reverse endpoints are dispatched here with support for named params and PUT.
++function match(pattern: string[], segments: string[]): Params | null {
++  if (pattern.length !== segments.length) return null;
++  const params: Params = {};
++  for (let index = 0; index < pattern.length; index++) {
++    const part = pattern[index];
++    if (part.startsWith(':')) {
++      if (!segments[index]) return null;
++      params[part.slice(1)] = segments[index];
++    } else if (part !== segments[index]) {
++      return null;
++    }
++  }
++  return params;
++}
++
+ const routes: Route[] = [
+-  { method: 'GET', path: '/groups', status: 200, handle: groups.list },
+-  { method: 'POST', path: '/groups', status: 201, parseBody: true, handle: ({ body }) => groups.create(body) },
++  { method: 'GET', path: '/groups', status: 200, handle: () => groups.list() },
++  { method: 'POST', path: '/groups', status: 201, parseBody: true, handle: (_params, body) => groups.create(body) },
+   {
+     method: 'GET', path: '/groups/:groupId', status: 200,
+-    handle({ groupId }) {
+-      return {
+-        ...groups.info(groupId), members: groups.members(groupId), expenses: expenses.history(groupId),
+-        settlements: settlements.history(groupId), balances: balances.forGroup(groupId)
+-      };
+-    }
++    handle: ({ groupId }) => ({
++      ...groups.info(groupId), members: groups.members(groupId), expenses: expenses.history(groupId),
++      settlements: settlements.history(groupId), balances: balances.forGroup(groupId)
++    })
+   },
+-  { method: 'POST', path: '/groups/:groupId/members', status: 201, parseBody: true, handle: ({ groupId, body }) => groups.addMember(groupId, body) },
+-  { method: 'POST', path: '/groups/:groupId/expenses', status: 201, parseBody: true, handle: ({ groupId, body }) => expenses.record(groupId, body) },
+-  { method: 'POST', path: '/groups/:groupId/settlements', status: 201, parseBody: true, handle: ({ groupId, body }) => settlement.record(groupId, body) },
+-  { method: 'POST', path: '/demo/reset', status: 200, handle: groups.reset }
++  { method: 'POST', path: '/groups/:groupId/members', status: 201, parseBody: true, handle: ({ groupId }, body) => groups.addMember(groupId, body) },
++  { method: 'POST', path: '/groups/:groupId/expenses', status: 201, parseBody: true, handle: ({ groupId }, body) => expenses.record(groupId, body) },
++  { method: 'PUT', path: '/groups/:groupId/expenses/:expenseId', status: 200, parseBody: true, handle: ({ groupId, expenseId }, body) => expenses.replace(groupId, expenseId, body) },
++  { method: 'POST', path: '/groups/:groupId/expenses/:expenseId/reverse', status: 200, handle: ({ groupId, expenseId }) => expenses.reverse(groupId, expenseId) },
++  { method: 'POST', path: '/groups/:groupId/settlements', status: 201, parseBody: true, handle: ({ groupId }, body) => settlement.record(groupId, body) },
++  { method: 'POST', path: '/demo/reset', status: 200, handle: () => groups.reset() }
+ ];
+ 
+-serveRoutes(architecture, routes.map(route => ({
+-  ...route,
+-  handle(input) {
++http(async (request, response) => {
++  const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
++  if (request.method === 'GET' && pathname === '/health') {
++    return json(response, 200, { status: 'ok', architecture });
++  }
++  const segments = pathname.split('/');
++  for (const route of routes) {
++    if (route.method !== request.method) continue;
++    const params = match(route.path.split('/'), segments);
++    if (!params) continue;
++    const body = route.parseBody ? await jsonBody(request) : {};
+     try {
+-      return route.handle(input);
++      return json(response, route.status, route.handle(params, body));
+     } catch (error) {
+       if (error instanceof ModuleError) throw new HttpError(error.status, error.message);
+       throw error;
+     }
+   }
+-}))).listen(port, '127.0.0.1');
++  throw new HttpError(404, 'Route not found.');
++}).listen(port, '127.0.0.1');

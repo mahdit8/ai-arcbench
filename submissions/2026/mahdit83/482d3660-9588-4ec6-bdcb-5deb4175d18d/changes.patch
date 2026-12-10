@@ -1,0 +1,83 @@
+diff --git a/architectures/clean/entities/group.ts b/architectures/clean/entities/group.ts
+index 8beb2f2..eeb520f 100644
+--- a/architectures/clean/entities/group.ts
++++ b/architectures/clean/entities/group.ts
+@@ -59,6 +59,59 @@ export function balancesFor(ledger: Ledger) {
+   return amounts;
+ }
+ 
++type Weight = { memberId: string; basisPoints: number };
++
++const byMemberId = (a: { memberId: string }, b: { memberId: string }) =>
++  a.memberId < b.memberId ? -1 : a.memberId > b.memberId ? 1 : 0;
++
++function resolvePercentages(input: unknown, participantIds: readonly string[]): Weight[] | undefined {
++  if (input === undefined) return undefined;
++  if (!Array.isArray(input) || input.length !== participantIds.length) {
++    throw new RuleError('invalid', 'Provide one percentage per participant.');
++  }
++  const allowed = new Set(participantIds);
++  const seen = new Set<string>();
++  const weights = input.map(entry => {
++    if (typeof entry !== 'object' || entry === null) {
++      throw new RuleError('invalid', 'Provide a weight for each participant.');
++    }
++    const { memberId, basisPoints } = entry as Record<string, unknown>;
++    if (typeof memberId !== 'string' || !allowed.has(memberId) || seen.has(memberId)) {
++      throw new RuleError('invalid', 'Provide one percentage per participant.');
++    }
++    seen.add(memberId);
++    if (typeof basisPoints !== 'number' || !Number.isInteger(basisPoints) || basisPoints < 1) {
++      throw new RuleError('invalid', 'Enter positive integer weights.');
++    }
++    return { memberId, basisPoints };
++  });
++  if (weights.reduce((sum, weight) => sum + weight.basisPoints, 0) !== 10_000) {
++    throw new RuleError('invalid', 'Weights must total 10,000.');
++  }
++  return weights.sort(byMemberId);
++}
++
++function weightedShares(amount: number, weights: readonly Weight[]) {
++  const draft = weights.map(({ memberId, basisPoints }) => {
++    const product = BigInt(amount) * BigInt(basisPoints);
++    return { memberId, amount: Number(product / 10_000n), remainder: Number(product % 10_000n) };
++  });
++  let leftover = amount - draft.reduce((sum, share) => sum + share.amount, 0);
++  for (const share of [...draft].sort((a, b) => b.remainder - a.remainder || byMemberId(a, b))) {
++    if (leftover <= 0) break;
++    share.amount += 1;
++    leftover -= 1;
++  }
++  return draft.map(({ memberId, amount }) => ({ memberId, amount }));
++}
++
++function equalShares(amount: number, participantIds: readonly string[]) {
++  const size = participantIds.length;
++  return participantIds.map((memberId, index) => ({
++    memberId, amount: Math.floor((amount + size - 1 - index) / size)
++  }));
++}
++
+ export function defineExpense(ledger: Ledger, input: Record<string, unknown>, identity: Pick<Expense, 'id' | 'createdAt'>): Expense {
+   const payerId = groupMember(ledger, input.payerId);
+   if (!Array.isArray(input.participantIds) || !input.participantIds.length) {
+@@ -69,13 +122,13 @@ export function defineExpense(ledger: Ledger, input: Record<string, unknown>, id
+     throw new RuleError('invalid', 'Select each participant once.');
+   }
+   const amount = amountWithRoom(input.amount, ledger.expenses);
+-  const size = participantIds.length;
+-  return {
++  const percentages = resolvePercentages(input.percentages, participantIds);
++  const expense: Expense = {
+     ...identity, description: label(input.description), payerId, participantIds, amount,
+-    shares: participantIds.map((memberId, index) => ({
+-      memberId, amount: Math.floor((amount + size - 1 - index) / size)
+-    }))
++    shares: percentages ? weightedShares(amount, percentages) : equalShares(amount, participantIds)
+   };
++  if (percentages) expense.percentages = percentages;
++  return expense;
+ }
+ 
+ export function defineSettlement(ledger: Ledger, input: Record<string, unknown>, identity: Pick<Settlement, 'id' | 'createdAt'>): Settlement {

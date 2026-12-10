@@ -1,0 +1,41 @@
+diff --git a/architectures/clean/entities/group.ts b/architectures/clean/entities/group.ts
+index 8beb2f2..5dbbf1a 100644
+--- a/architectures/clean/entities/group.ts
++++ b/architectures/clean/entities/group.ts
+@@ -59,6 +59,21 @@ export function balancesFor(ledger: Ledger) {
+   return amounts;
+ }
+ 
++type ExpenseIdentity = Pick<Expense, 'payerId' | 'participantIds' | 'amount' | 'description'>;
++
++function duplicateExpense(existing: Expense, candidate: ExpenseIdentity) {
++  return existing.payerId === candidate.payerId
++    && existing.amount === candidate.amount
++    && existing.description === candidate.description
++    && sameParticipants(existing.participantIds, candidate.participantIds);
++}
++
++function sameParticipants(left: readonly string[], right: readonly string[]) {
++  if (left.length !== right.length) return false;
++  const seen = new Set(left);
++  return right.every(id => seen.has(id)) && seen.size === right.length;
++}
++
+ export function defineExpense(ledger: Ledger, input: Record<string, unknown>, identity: Pick<Expense, 'id' | 'createdAt'>): Expense {
+   const payerId = groupMember(ledger, input.payerId);
+   if (!Array.isArray(input.participantIds) || !input.participantIds.length) {
+@@ -69,9 +84,13 @@ export function defineExpense(ledger: Ledger, input: Record<string, unknown>, id
+     throw new RuleError('invalid', 'Select each participant once.');
+   }
+   const amount = amountWithRoom(input.amount, ledger.expenses);
++  const description = label(input.description);
++  if (ledger.expenses.some(expense => duplicateExpense(expense, { payerId, participantIds, amount, description }))) {
++    throw new RuleError('conflict', 'This expense already exists.');
++  }
+   const size = participantIds.length;
+   return {
+-    ...identity, description: label(input.description), payerId, participantIds, amount,
++    ...identity, description, payerId, participantIds, amount,
+     shares: participantIds.map((memberId, index) => ({
+       memberId, amount: Math.floor((amount + size - 1 - index) / size)
+     }))

@@ -1,0 +1,85 @@
+diff --git a/architectures/vertical-slice/features/add-expense.ts b/architectures/vertical-slice/features/add-expense.ts
+index 5701e16..7f66188 100644
+--- a/architectures/vertical-slice/features/add-expense.ts
++++ b/architectures/vertical-slice/features/add-expense.ts
+@@ -26,15 +26,76 @@ export function addExpense(data: Data): Route {
+       if (group.expenses.reduce((total, expense) => total + expense.amount, amount) > moneyLimit) {
+         throw new HttpError(409, 'Group amount limit reached.');
+       }
+-      const whole = Math.trunc(amount / participantIds.length);
+-      const remainder = amount - whole * participantIds.length;
++      const weights = parsePercentages(body.percentages, participantIds);
++      const shares = weights
++        ? allocateByWeight(amount, weights)
++        : allocateEqually(amount, participantIds);
+       const expense: Expense = {
+         id: randomUUID(), createdAt: new Date().toISOString(), description: requiredLabel(body.description),
+-        payerId, participantIds, amount,
+-        shares: participantIds.map((memberId, index) => ({ memberId, amount: index < remainder ? whole + 1 : whole }))
++        payerId, participantIds, amount, shares,
++        ...(weights ? {
++          percentages: weights
++            .map(({ memberId, basisPoints }) => ({ memberId, basisPoints }))
++            .sort((a, b) => byMemberId(a.memberId, b.memberId))
++        } : {})
+       };
+       data.update(groupId, { expenses: group.expenses.concat(expense) });
+       return expense;
+     }
+   };
+ }
++
++type Weight = { memberId: string; basisPoints: number };
++type Share = { memberId: string; amount: number };
++
++const byMemberId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
++
++// participantIds is already sorted ascending.
++function allocateEqually(amount: number, participantIds: string[]): Share[] {
++  const whole = Math.trunc(amount / participantIds.length);
++  const remainder = amount - whole * participantIds.length;
++  return participantIds.map((memberId, index) => ({ memberId, amount: index < remainder ? whole + 1 : whole }));
++}
++
++function parsePercentages(value: unknown, participantIds: string[]): Weight[] | undefined {
++  if (value === undefined) return undefined;
++  if (!Array.isArray(value) || value.length !== participantIds.length) {
++    throw new HttpError(400, 'Provide one percentage per participant.');
++  }
++  const participants = new Set(participantIds);
++  const seen = new Set<string>();
++  let total = 0;
++  const weights = value.map((entry: unknown) => {
++    if (typeof entry !== 'object' || entry === null) throw new HttpError(400, 'Provide one percentage per participant.');
++    const { memberId, basisPoints } = entry as Record<string, unknown>;
++    if (typeof memberId !== 'string' || !participants.has(memberId)) {
++      throw new HttpError(400, 'Provide one percentage per participant.');
++    }
++    if (seen.has(memberId)) throw new HttpError(400, 'List each participant once.');
++    seen.add(memberId);
++    if (typeof basisPoints !== 'number' || !Number.isSafeInteger(basisPoints) || basisPoints < 1) {
++      throw new HttpError(400, 'Enter positive integer weights that total 10,000.');
++    }
++    total += basisPoints;
++    return { memberId, basisPoints };
++  });
++  if (total !== 10_000) throw new HttpError(400, 'Enter positive integer weights that total 10,000.');
++  return weights;
++}
++
++// Exact proportional shares: floor each, then hand out leftover minor units by
++// descending fractional remainder, breaking ties on ascending member ID.
++function allocateByWeight(amount: number, weights: Weight[]): Share[] {
++  const parts = weights.map(({ memberId, basisPoints }) => {
++    const product = BigInt(amount) * BigInt(basisPoints);
++    return { memberId, amount: Number(product / 10_000n), remainder: product % 10_000n };
++  });
++  let leftover = amount - parts.reduce((sum, part) => sum + part.amount, 0);
++  parts
++    .slice()
++    .sort((a, b) => (a.remainder === b.remainder ? byMemberId(a.memberId, b.memberId) : b.remainder > a.remainder ? 1 : -1))
++    .forEach(part => { if (leftover-- > 0) part.amount += 1; });
++  return parts
++    .map(({ memberId, amount }) => ({ memberId, amount }))
++    .sort((a, b) => byMemberId(a.memberId, b.memberId));
++}

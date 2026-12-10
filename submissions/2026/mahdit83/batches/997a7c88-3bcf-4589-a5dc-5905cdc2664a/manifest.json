@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "batchId": "997a7c88-3bcf-4589-a5dc-5905cdc2664a",
+  "contributor": "mahdit83",
+  "startedAt": "2026-12-02T06:06:59.767Z",
+  "agent": "claude-code",
+  "model": "claude-opus-4-8",
+  "isolationMode": "local-workspace",
+  "synthetic": false,
+  "mockReference": false,
+  "architectures": [
+    "simple-monolith",
+    "layered",
+    "clean",
+    "hexagonal",
+    "vertical-slice",
+    "modular-monolith"
+  ],
+  "tasks": [
+    "T001"
+  ],
+  "taskVersion": "0.3.0",
+  "repeat": 1,
+  "seed": "fresh-20261202-150654",
+  "attempts": [
+    {
+      "order": 1,
+      "runId": "3f6c7639-4225-48e5-8dbc-531b6275cf29",
+      "manifestSha256": "80ef81dd328b2edcfe989f8f5744c21ec612e2822e3df2183e42c1fa7c0b6e3c",
+      "missingReason": null
+    },
+    {
+      "order": 2,
+      "runId": "5d4bc693-f7cc-4ee0-84ad-3d80507f3b6d",
+      "manifestSha256": "b41e40da50d22a8b6e57f240ec887dfa5f21613e4bb304a9088a37391c1fd66a",
+      "missingReason": null
+    },
+    {
+      "order": 3,
+      "runId": "e0dcaab9-424c-4b70-98e1-c698824c3415",
+      "manifestSha256": "4080fc1690cd55642368f00b99d88867811d8eef7459e1dd382481dc606ed38e",
+      "missingReason": null
+    },
+    {
+      "order": 4,
+      "runId": "98b3e0be-cb9a-4d0a-8dab-e54038a0f00f",
+      "manifestSha256": "c4c40107ba7b06a838105043c43b1bf994f3819cf94adc5847186cfaadb9ac84",
+      "missingReason": null
+    },
+    {
+      "order": 5,
+      "runId": "3dc31762-b3b4-489b-b87b-98ff1fdd84e6",
+      "manifestSha256": "82f83d5cefd1031ee3da3ab4a000e3c8ec9164b62523c126dc46de99e62ada91",
+      "missingReason": null
+    },
+    {
+      "order": 6,
+      "runId": "482d3660-9588-4ec6-bdcb-5deb4175d18d",
+      "manifestSha256": "305a5dedc0373afe78f345102891d5344239524292207f84dc6f9315a25f316f",
+      "missingReason": null
+    }
+  ],
+  "publication": "passed-only"
+}

@@ -1,0 +1,29 @@
+diff --git a/architectures/hexagonal/core/application.ts b/architectures/hexagonal/core/application.ts
+index d0a9406..ca668bb 100644
+--- a/architectures/hexagonal/core/application.ts
++++ b/architectures/hexagonal/core/application.ts
+@@ -47,6 +47,15 @@ export function application(ledger: LedgerPort, identity: IdentityPort): SplitBi
+         throw new Rejection('invalid', 'Select each participant once.');
+       }
+       const amount = recordingAmount(fields.amount, group.expenses);
++      const description = recordName(fields.description);
++      const participantKey = participantIds.join(',');
++      const isDuplicate = group.expenses.some(e =>
++        e.payerId === payerId &&
++        e.amount === amount &&
++        e.description === description &&
++        e.participantIds.slice().sort().join(',') === participantKey
++      );
++      if (isDuplicate) throw new Rejection('conflict', 'Duplicate expense.');
+       const count = participantIds.length;
+       const quotient = Math.floor(amount / count);
+       const remainder = amount % count;
+@@ -54,7 +63,7 @@ export function application(ledger: LedgerPort, identity: IdentityPort): SplitBi
+         memberId, amount: quotient + (index < remainder ? 1 : 0)
+       }));
+       const expense = {
+-        id: identity.id(), createdAt: identity.now(), description: recordName(fields.description),
++        id: identity.id(), createdAt: identity.now(), description,
+         amount, shares, participantIds, payerId
+       };
+       ledger.update({ ...group, expenses: group.expenses.concat(expense) });

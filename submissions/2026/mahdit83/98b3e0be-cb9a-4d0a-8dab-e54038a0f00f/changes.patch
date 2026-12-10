@@ -1,0 +1,79 @@
+diff --git a/architectures/simple-monolith/server.ts b/architectures/simple-monolith/server.ts
+index cd1da4d..384bb78 100644
+--- a/architectures/simple-monolith/server.ts
++++ b/architectures/simple-monolith/server.ts
+@@ -50,6 +50,46 @@ function entryAmount(value: unknown, entries: { amount: number }[]) {
+   return value;
+ }
+ 
++function weights(value: unknown, participantIds: string[]) {
++  if (!Array.isArray(value) || value.length !== participantIds.length) {
++    throw new HttpError(400, 'Provide one percentage per participant.');
++  }
++  const seen = new Set<string>();
++  let total = 0;
++  for (const entry of value) {
++    if (!entry || typeof entry !== 'object') throw new HttpError(400, 'Provide valid percentages.');
++    const { memberId, basisPoints } = entry as { memberId?: unknown; basisPoints?: unknown };
++    if (typeof memberId !== 'string' || !participantIds.includes(memberId)) {
++      throw new HttpError(400, 'Each percentage must match a participant.');
++    }
++    if (seen.has(memberId)) throw new HttpError(400, 'Provide each participant once.');
++    seen.add(memberId);
++    if (typeof basisPoints !== 'number' || !Number.isSafeInteger(basisPoints) || basisPoints < 1) {
++      throw new HttpError(400, 'Each weight must be a positive integer.');
++    }
++    total += basisPoints;
++  }
++  if (total !== 10_000) throw new HttpError(400, 'Weights must add up to 10,000.');
++  return value
++    .map(entry => ({ memberId: entry.memberId as string, basisPoints: entry.basisPoints as number }))
++    .sort((a, b) => (a.memberId < b.memberId ? -1 : 1));
++}
++
++function allocate(amount: number, percentages: { memberId: string; basisPoints: number }[]) {
++  const parts = percentages.map(({ memberId, basisPoints }) => {
++    const product = BigInt(amount) * BigInt(basisPoints);
++    return { memberId, amount: Number(product / 10_000n), remainder: product % 10_000n };
++  });
++  const leftover = amount - parts.reduce((total, part) => total + part.amount, 0);
++  [...parts]
++    .sort((a, b) => (a.remainder === b.remainder
++      ? (a.memberId < b.memberId ? -1 : 1)
++      : (a.remainder > b.remainder ? -1 : 1)))
++    .slice(0, leftover)
++    .forEach(part => { part.amount += 1; });
++  return parts.map(({ memberId, amount }) => ({ memberId, amount }));
++}
++
+ http(async (req, res) => {
+   const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+   const method = req.method;
+@@ -101,12 +141,21 @@ http(async (req, res) => {
+         throw new HttpError(400, 'Select each participant once.');
+       }
+       const amount = entryAmount(body.amount, group.expenses);
+-      const base = Math.floor(amount / participantIds.length);
+-      const remaining = amount % participantIds.length;
+-      record = {
+-        id, createdAt, description: text(body.description), payerId, participantIds, amount,
+-        shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
+-      };
++      const description = text(body.description);
++      if (body.percentages === undefined) {
++        const base = Math.floor(amount / participantIds.length);
++        const remaining = amount % participantIds.length;
++        record = {
++          id, createdAt, description, payerId, participantIds, amount,
++          shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
++        };
++      } else {
++        const percentages = weights(body.percentages, participantIds);
++        record = {
++          id, createdAt, description, payerId, participantIds, amount,
++          shares: allocate(amount, percentages), percentages
++        };
++      }
+       group.expenses.push(record);
+       break;
+     }
