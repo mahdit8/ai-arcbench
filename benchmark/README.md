@@ -14,7 +14,7 @@ The default mock leaves the baseline untouched. Baseline, architecture and scope
 
 ## Run and evaluate a task
 
-Choose an adapter with `--agent`, the adapter's exact model identifier with `--model`, and one of T001, T007, T015 or `all` with `--task`. Choose a profile slug, a comma-separated list, or `all` with `--architecture`. Record a seed and use `--repeat` to repeat each selected task/profile. Use `--output` only to retain local artifacts or prepare a submission on a released version. [Claude Code instructions](../agents/claude-code/README.md)
+Choose an adapter with `--agent`, the adapter's exact model identifier with `--model`, and one of T001, T007, T015 or `all` with `--task`. Choose a profile slug, a comma-separated list, or `all` with `--architecture`. Record a seed and use `--repeat` to repeat each selected task/profile. Use `--output` only to retain local artifacts or prepare a submission on a released version. [Agent setup guides](../agents/README.md)
 
 The runner defaults to task version `0.3.0`. Set `--task-version 0.1.0` to reproduce the original prompts, including when replaying an old batch report whose command omitted the version flag. Version `0.2.0` remains available. Use the same version across a comparison. The feature evaluator and baseline commit are shared across versions. [Task catalog](../tasks/README.md)
 
@@ -28,4 +28,4 @@ The runner creates fresh local workspaces. Directory separation and the Node can
 
 Implementation tokens add uncached input, output, cache reads and cache writes when all four are reported. Local diagnostics include all attempts. Official medians cover passing runs on released versions. The independent evaluator uses zero model tokens when it runs. Combined tokens add both phases. Skipped evaluation and missing telemetry stay unknown. Sums require complete counts. The runner independently measures wall time. Saved manifests record the selected adapter, requested and observed model IDs, versions, settings, isolation mode, seed and baseline. Claude permission telemetry records the CLI-reported mode and denial count when available. Reports group attempts by the observed permission mode.
 
-The local Claude protocol is verified with an offline CLI fixture. Live authentication and provider responses await participant verification.
+Offline CLI fixtures verify the adapter invocation and telemetry parsing for Claude Code, Codex and Gemini CLI. See each adapter's guide for its live verification status and telemetry fields.

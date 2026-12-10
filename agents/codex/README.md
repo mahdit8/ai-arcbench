@@ -23,7 +23,7 @@ The adapter runs `codex --ask-for-approval never exec --sandbox workspace-write 
 ## Known limitations (live-unconfirmed)
 
 - **Observed model is flag-asserted, not telemetry-verified.** Codex `exec --json` does not emit the model id in its events, so the adapter records the requested `--model` as the observed model. This passes the exact-model gate on the assumption that `codex exec` runs exactly the requested model with no background helper. If a future CLI build emits the model in its JSONL, the parser prefers that value. **Confirm on the first real run** that the intended model is used.
-- **Token mapping:** `turn.completed.usage` provides `input_tokens`, `cached_input_tokens` and `output_tokens`. Cache-write tokens and per-run cost are not reported and record as unknown (`null`).
+- **Token mapping:** `turn.completed.usage` reports total input and output. ArcBench subtracts reported cache reads and writes from input to count each category once. Older CLIs may omit cache writes. Missing fields and per-run cost remain unknown (`null`).
 - The documented CLI protocol and fixture behavior were checked offline. Live authentication and provider responses have not been verified by the project.
 
 ## Validate and share results

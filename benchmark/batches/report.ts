@@ -18,6 +18,13 @@ export function batchFolder(batch: Batch) {
     : posix.join('.batches', batch.batchId);
 }
 
+export function setupGuidance(batch: Batch, legacy = false) {
+  const guide = legacy ? 'agents/claude-code/README.md' : 'agents/README.md';
+  if (!batch.contributor) return 'Use ' + guide + ' in the project for setup and authentication.';
+  const label = legacy ? 'Claude Code guide' : 'guide for ' + batch.agent + ' in Agent adapters';
+  return 'Use the [' + label + '](' + posix.relative(batchFolder(batch), guide) + ') for setup and authentication.';
+}
+
 function command(batch: Batch) {
   const mode = batch.synthetic ? '' : ' --live --model ' + batch.model;
   const tasks = batch.tasks.length === taskIds.length ? 'all' : batch.tasks.join(',');
@@ -106,9 +113,7 @@ export function batchReport(repo: string, batch: Batch, runs: Run[]) {
     }
   }
   lines.push('', '## Reproduction', '', '```sh', 'npm ci', command(batch), '```', '',
-    batch.contributor
-      ? 'Use the [Claude Code guide](' + posix.relative(batchFolder(batch), 'agents/claude-code/README.md') + ') for setup and authentication.'
-      : 'Use agents/claude-code/README.md in the project for setup and authentication.',
+    setupGuidance(batch),
     'Local mode separates workspace files and uses the participant’s host permissions.',
     'Passing test evidence covers the frozen checks. Provider telemetry is self-reported by the participant’s tooling.',
     '', '## Contributor checklist', '',

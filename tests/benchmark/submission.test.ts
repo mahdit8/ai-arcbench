@@ -13,7 +13,7 @@ import { localBatch, localRuns, prepareBatch, publishedRuns, runsFromRef } from 
 import { aggregate, generate } from '../../benchmark/reporters/results.ts';
 import { schedule } from '../../benchmark/runner/schedule.ts';
 import { type Batch } from '../../benchmark/schemas/batch.ts';
-import { batchReport, githubPrBody } from '../../benchmark/batches/report.ts';
+import { batchReport, githubPrBody, setupGuidance } from '../../benchmark/batches/report.ts';
 import { batchFiles, writeBatch } from '../../benchmark/batches/files.ts';
 import { readBatch, validateBatch } from '../../benchmark/batches/validate.ts';
 
@@ -201,7 +201,7 @@ test('public results stay closed until release and a prepared batch retains only
 
   const batch: Batch = {
     schemaVersion: 1, batchId: randomUUID(), contributor: null, startedAt: manifest(false).startedAt,
-    agent: 'claude-code', model: manifest(false).modelRequested, isolationMode: 'local-workspace',
+    agent: 'codex', model: 'gpt-codex-fixture', isolationMode: 'local-workspace',
     synthetic: false, mockReference: false, architectures: ['simple-monolith', 'layered'], tasks: ['T001'],
     taskVersion: latestTaskVersion, repeat: 2, seed: 'fixture', attempts: []
   };
@@ -220,6 +220,7 @@ test('public results stay closed until release and a prepared batch retains only
         architecture: success, baseline: success } } as const;
     const directory = writeArtifacts(output, {
       ...manifest(false), runId: randomUUID(), order: run.order, batchId: batch.batchId, contributor: null,
+      agent: batch.agent, modelRequested: batch.model, modelsObserved: [batch.model],
       taskVersion: revised.version, promptSha256: revised.promptHash, workspaceInputSha256: revised.workspaceInputSha256,
       taskTitle: task.title, framework: 'node-http', provider: 'fixture-provider', observedModelReason: null, repetition: run.repetition, architecture: run.profile, cpuCount: 4, memoryMiB: 1024
     }, measured, check, '');
@@ -242,6 +243,12 @@ test('public results stay closed until release and a prepared batch retains only
   equal((preview.summary.match(/batch-interrupted/g) ?? []).length, 40);
   equal((preview.body.match(/batch-interrupted/g) ?? []).length, 12);
   const original = readBatch(batchPath);
+  const legacyReport = {
+    ...original,
+    'summary.md': original['summary.md'].replace(setupGuidance(batch), setupGuidance(batch, true)),
+    'pr-body.md': original['pr-body.md'].replace(setupGuidance(batch), setupGuidance(batch, true))
+  };
+  equal(validateBatch(trusted, legacyReport, evidence).agent, 'codex');
   const changed = JSON.parse(original['manifest.json']);
   changed.attempts[0].manifestSha256 = '0'.repeat(64);
   throws(() => validateBatch(trusted, { ...original, 'manifest.json': JSON.stringify(changed) }, evidence), /digest/);
@@ -267,7 +274,10 @@ test('public results stay closed until release and a prepared batch retains only
   const path = prepareBatch(trusted, input, 'fixture-user');
   const files = readBatch(join(trusted, path));
   match(files['pr-title.txt'], /\[Benchmark\] T001/);
+  match(files['pr-title.txt'], /codex\/gpt-codex-fixture/);
   match(files['pr-body.md'], /not-passed/);
+  match(files['pr-body.md'], /--agent codex --live --model gpt-codex-fixture/);
+  match(files['pr-body.md'], /guide for codex in Agent adapters/);
   match(files['pr-body.md'], /Implementation tokens \| Test tokens \| Combined tokens/);
   match(original['summary.md'], /passed=0, failed=2, timeouts=0\. Implementation tokens median 370 \(n=1/);
   match(files['summary.md'], /Planned 4\. Recorded 2\. Omitted 2\. Not run 0/);
@@ -276,6 +286,7 @@ test('public results stay closed until release and a prepared batch retains only
   match(files['summary.md'], /Token sums/);
   const linkedBody = githubPrBody(files['pr-body.md'], path, 'fixture-owner/fixture-repo', base);
   match(linkedBody, /https:\/\/github\.com\/fixture-owner\/fixture-repo\/blob\//);
+  match(linkedBody, /\/agents\/README\.md\)/);
   for (const run of records) {
     equal(files['pr-body.md'].includes(run.manifest.runId + '/summary.md'), run.metrics.success);
     equal(files['pr-body.md'].includes(run.manifest.runId + '/changes.patch'), run.metrics.success);

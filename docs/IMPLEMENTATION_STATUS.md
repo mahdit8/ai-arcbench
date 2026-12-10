@@ -47,6 +47,10 @@ Final framework verification passed `npm run check` and all 22 local tests, incl
 
 The Codex adapter supports current CLI versions that use an explicit workspace-write sandbox and versions that advertise `--full-auto`. It starts sessions in ArcBench's temporary source directories, where Git metadata lives separately, and uses ephemeral sessions when supported. TypeScript checks and all 28 tests passed. A signed-in Codex CLI 0.176.0-alpha.10 probe created a file in a scratch workspace and returned usage events.
 
+### Shared contributor workflow
+
+Claude Code, Codex and Gemini CLI use the same matrix and submission commands. Generated results PRs refer contributors to the selected adapter's setup guide. The validator accepts reports with the previous setup wording. The Codex telemetry parser records reported cache writes and counts each input category once. The 28-test suite covered Codex PR preparation and validation with legacy report wording, and submission validation passed for 32 existing runs.
+
 ## M4 — Contributions and results
 
 NOR-25 adds versioned schemas, strict artifact and Git-blob validation, scope-limited patch application and a read-only submission CI workflow. NOR-26 adds deterministic aggregated JSON, CSV, Markdown and README reporting. The checked-in results are empty because only synthetic runs exist. The complete 19-test local suite passed, along with local validation of three real offline-run artifact bundles and both workflow YAML files. Hosted Actions checks submitted patches without executing them. Local evaluation is limited to the participant’s own or trusted code.

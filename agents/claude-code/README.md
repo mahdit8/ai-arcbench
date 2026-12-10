@@ -12,10 +12,10 @@ The local adapter uses the installed Claude Code CLI and its existing sign-in. D
 
 ## Run your experiment
 
-Replace `EXACT_MODEL_ID` with your selected model identifier. This starts real model requests. The example retains local files for submission on a released task version. Omit `--output` for a terminal-only development check.
+Set `MODEL_ID` to your exact model identifier and set `ANTHROPIC_SMALL_FAST_MODEL` to the same value. Claude Code can use a helper model, and the evaluator requires all observed model IDs to match the requested model. The example retains local files for submission on a released task version. Omit `--output` for a terminal-only development check.
 
 ```sh
-npm run benchmark -- --agent claude-code --live --model EXACT_MODEL_ID \
+ANTHROPIC_SMALL_FAST_MODEL="$MODEL_ID" npm run benchmark -- --agent claude-code --live --model "$MODEL_ID" \
   --task T001 --task-version 0.3.0 --architecture all --repeat 3 --seed my-t001-comparison \
   --output .runs/my-t001-comparison
 ```

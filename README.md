@@ -22,22 +22,22 @@ npm run benchmark -- --agent mock --task all --architecture simple-monolith --mo
 
 ### Contributor run
 
-A request to "do a contributor run", "help with the benchmark" or "run ArcBench and submit results" asks for the full flow below. That request authorizes the live run. Ask once before pushing or opening a pull request.
+A request to "do a contributor run", "help with the benchmark" or "run ArcBench and submit results" asks for the full flow below and authorizes the live run. Get explicit permission to push and open a pull request if the person has yet to authorize publication.
 
-1. **Model.** Use the exact model ID the person names. Otherwise ask once which one, and default to `claude-opus-4-8` or `claude-sonnet-4-6` to match existing results and because they reliably pass; smaller models can run for hours and pass nothing. Use that model for the whole batch.
-2. **Setup.** Use Node from `.nvmrc`, run `npm ci`, and check `claude --version` and `claude auth status`. If Claude Code is not signed in, ask the person to run `claude auth login`. The workspace for each run is built with `git archive` from the task's pinned baseline commit, so the checkout must contain it: on a shallow clone run `git fetch --unshallow` first.
+1. **Agent and model.** Use the registered adapter and exact model ID the person requests. Ask for either value if it is missing. Keep both fixed for the whole batch. Run `npm run benchmark -- --list-agents` to see the registered adapters.
+2. **Setup.** Use Node from `.nvmrc` and run `npm ci`. Follow the selected adapter's CLI and authentication instructions in [Agent adapters](agents/README.md). The workspace for each run is built from the task's pinned baseline commit. On a shallow clone, run `git fetch --unshallow` to recover the history.
 3. **Offline checks.** Run the two mock benchmark commands above. Stop and report if a check behaves differently than described.
-4. **Live run.** Tell the person it runs unattended for a few hours (longer for slower models), then run it with their GitHub handle and today's date in the seed. Set `ANTHROPIC_SMALL_FAST_MODEL` to the same model ID: the CLI otherwise invokes a background helper model, which makes the observed model impure and fails every run's exact-model check.
+4. **Live run.** Tell the person the 54 attempts can take several hours. Set `AGENT_ID` to the selected adapter slug and `MODEL_ID` to the exact model ID. Apply any settings from that adapter's guide. Use the person's GitHub handle and today's date in the seed.
 
    ```sh
-   ANTHROPIC_SMALL_FAST_MODEL=MODEL_ID npm run benchmark -- --agent claude-code --live --model MODEL_ID \
+   npm run benchmark -- --agent "$AGENT_ID" --live --model "$MODEL_ID" \
      --task all --task-version 0.3.0 --architecture all --repeat 3 \
      --seed HANDLE-YYYYMMDD --output .runs/HANDLE-YYYYMMDD
    ```
 
    `--task all --architecture all` records one batch. Do not edit the workspace or help the agent during the run.
-5. **Report.** Show passed and failed counts for each task and architecture from the printed batch report. Keep failed artifacts local.
-6. **Submit.** If any run passed, follow the [contribution guide](CONTRIBUTING.md#benchmark-runs): fork if needed, branch, validate and `--prepare` the batch, and check the patches for private data. Ask once, then commit only `submissions/`, push to the person's fork, and open a pull request to `mahdit83/ai-arcbench` with the generated title and body. Use `gh` if it is signed in. Otherwise give the person the remaining commands. If nothing passed, submit nothing and say so.
+5. **Report.** Show passed and failed counts for each task and architecture from the saved batch report. Keep failed artifacts local.
+6. **Submit.** If any run passed, follow the [contribution guide](CONTRIBUTING.md#benchmark-runs) to validate, prepare and review the batch. With publication authorized, commit only `submissions/`, push to the person's fork, and open a pull request to `mahdit83/ai-arcbench` with the generated title and body. Use `gh` if it is signed in. Otherwise give the person the remaining commands. If nothing passed, submit nothing and say so.
 
 If a step fails: a silent `runner_error` on a fresh workspace usually means a shallow checkout (see step 2). If `--prepare` reports "not open for public results", the task version is not listed in `benchmark/released-task-versions.json`; stop and tell the owner rather than changing the released set.
 
@@ -79,7 +79,7 @@ npm run benchmark -- --agent mock --task all --architecture simple-monolith --mo
 
 The first command runs the unchanged baseline and should fail feature acceptance while passing regression checks. The second verifies the evaluator against a reference patch. Both print outcomes without saving result files or calling a model. For local debugging, add an explicit `--output .runs/check`.
 
-Use `npm run benchmark -- --list-agents` to see adapters. The [Claude Code guide](agents/claude-code/README.md) shows how participants choose their own model and run one or all architectures locally. See [benchmark runtime](benchmark/README.md) for execution, telemetry and isolation, and the [adapter guide](agents/README.md) for adding Codex, Gemini CLI or another agent.
+Use `npm run benchmark -- --list-agents` to see adapters. The [participant guide](docs/BENCHMARK_PARTICIPANT.md) covers live runs and submissions. See [benchmark runtime](benchmark/README.md) for execution, telemetry and isolation, and [Agent adapters](agents/README.md) for setup and adding agents.
 
 ## Benchmark results
 

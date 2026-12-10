@@ -10,6 +10,6 @@ Keep evaluators outside agent-writable workspaces. Use regular application tests
 
 For development, omit `--output` so the runner prints results and leaves no result files. Use an explicit `.runs/` output only for local diagnosis or preparation of an authorized submission. Keep failure details and unknown telemetry in local diagnostics. Record and submit only passing runs from task versions published in `benchmark/released-task-versions.json`. New task versions start unpublished. Never combine results from different task versions.
 
-Use the [coding agent checklist](README.md#for-coding-agents) to verify this project. Maintain the [runtime guide](benchmark/README.md), [Claude Code guide](agents/claude-code/README.md), and [contribution guide](CONTRIBUTING.md) when changing their workflows.
+Use the [coding agent checklist](README.md#for-coding-agents) to verify this project. Maintain the [runtime guide](benchmark/README.md), [adapter guides](agents/README.md), and [contribution guide](CONTRIBUTING.md) when changing their workflows.
 
 Test each milestone locally before merging it into main. Begin the next milestone after verifying the merge.

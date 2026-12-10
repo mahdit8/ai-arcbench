@@ -14,11 +14,12 @@ test('Codex telemetry maps usage, counts tool items and falls back to the reques
     { type: 'turn.started' },
     { type: 'item.completed', item: { type: 'command_execution', id: 'c1' } },
     { type: 'item.completed', item: { type: 'agent_message', id: 'm1' } },
-    { type: 'turn.completed', usage: { input_tokens: 24763, cached_input_tokens: 24448, output_tokens: 122 } }
+    { type: 'turn.completed', usage: { input_tokens: 24763, cached_input_tokens: 24448,
+      cache_write_input_tokens: 100, output_tokens: 122 } }
   ];
   const result = parseCodex(records.map(record => JSON.stringify(record)).join('\n'), 'gpt-5-codex');
   deepEqual(result, {
-    metrics: { inputTokens: 24763, outputTokens: 122, cacheReadTokens: 24448, cacheWriteTokens: null,
+    metrics: { inputTokens: 215, outputTokens: 122, cacheReadTokens: 24448, cacheWriteTokens: 100,
       costUsd: null, apiMs: null, turns: 1, toolCalls: 1, permissionModeObserved: null, permissionDenials: null },
     models: ['gpt-5-codex'], outcome: 'completed'
   });
@@ -72,6 +73,7 @@ test('the codex adapter runs non-interactively in a scoped workspace and capture
   deepEqual(result.models, ['gpt-5-codex']);
   equal(result.metrics.inputTokens, 80);
   equal(result.metrics.cacheReadTokens, null);
+  equal(result.metrics.cacheWriteTokens, null);
   equal(result.metrics.toolCalls, 1);
   deepEqual(candidate.capture().paths, ['architectures/layered/codex-fixture.ts']);
 });

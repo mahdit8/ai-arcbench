@@ -36,9 +36,12 @@ export function parseCodex(stream: string, requested: string) {
     if (typeof event.model === 'string' && modelIdentifier.test(event.model)) observed.add(event.model);
   }
 
+  const input = value(usage.input_tokens);
+  const cacheReadTokens = value(usage.cached_input_tokens);
+  const cacheWriteTokens = value(usage.cache_write_input_tokens);
   const metrics: AgentMeasurements = {
-    inputTokens: value(usage.input_tokens), outputTokens: value(usage.output_tokens),
-    cacheReadTokens: value(usage.cached_input_tokens), cacheWriteTokens: null,
+    inputTokens: input === null ? null : value(input - (cacheReadTokens ?? 0) - (cacheWriteTokens ?? 0)),
+    outputTokens: value(usage.output_tokens), cacheReadTokens, cacheWriteTokens,
     costUsd: null, apiMs: null, turns: turns || null, toolCalls: completed ? tools.size : null,
     permissionModeObserved: null, permissionDenials: null
   };
