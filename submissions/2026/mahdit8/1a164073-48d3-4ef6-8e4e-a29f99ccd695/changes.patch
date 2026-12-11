@@ -1,0 +1,28 @@
+diff --git a/architectures/modular-monolith/modules/expenses/index.ts b/architectures/modular-monolith/modules/expenses/index.ts
+index b9e400c..967ca35 100644
+--- a/architectures/modular-monolith/modules/expenses/index.ts
++++ b/architectures/modular-monolith/modules/expenses/index.ts
+@@ -18,7 +18,8 @@ export function expensesModule(store: State['expenses'], groups: Pick<Groups, 'm
+         if (typeof id !== 'string' || !members.has(id)) throw new ModuleError(400, 'Select a member of this group.');
+         participantIds.push(id);
+       }
+-      if (new Set(participantIds).size !== participantIds.length) throw new ModuleError(400, 'Select each participant once.');
++      const participants = new Set(participantIds);
++      if (participants.size !== participantIds.length) throw new ModuleError(400, 'Select each participant once.');
+       participantIds.sort();
+ 
+       if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0 || amount > moneyLimit) {
+@@ -30,6 +31,13 @@ export function expensesModule(store: State['expenses'], groups: Pick<Groups, 'm
+       const description = typeof input.description === 'string' ? input.description.trim() : '';
+       if (!description || Array.from(description).length > 100) throw new ModuleError(400, 'Enter 1–100 characters.');
+ 
++      const duplicate = history.some(entry => {
++        if (entry.payerId !== payerId || entry.amount !== amount || entry.description.trim() !== description) return false;
++        const previousParticipants = new Set(entry.participantIds);
++        return previousParticipants.size === participants.size && participantIds.every(id => previousParticipants.has(id));
++      });
++      if (duplicate) throw new ModuleError(409, 'Duplicate expense.');
++
+       let extra = amount % participantIds.length;
+       const equalShare = (amount - extra) / participantIds.length;
+       const shares = participantIds.map(memberId => ({ memberId, amount: equalShare + Number(extra-- > 0) }));

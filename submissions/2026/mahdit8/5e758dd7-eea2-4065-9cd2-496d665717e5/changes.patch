@@ -1,0 +1,28 @@
+diff --git a/architectures/vertical-slice/features/add-expense.ts b/architectures/vertical-slice/features/add-expense.ts
+index 5701e16..17fd6ad 100644
+--- a/architectures/vertical-slice/features/add-expense.ts
++++ b/architectures/vertical-slice/features/add-expense.ts
+@@ -23,13 +23,22 @@ export function addExpense(data: Data): Route {
+       if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1 || amount > moneyLimit) {
+         throw new HttpError(400, 'Enter a positive integer amount within the limit.');
+       }
++      const description = requiredLabel(body.description);
++      const duplicate = group.expenses.some(expense => {
++        if (expense.payerId !== payerId || expense.amount !== amount || expense.description.trim() !== description) {
++          return false;
++        }
++        const storedParticipants = new Set(expense.participantIds);
++        return storedParticipants.size === participantIds.length && participantIds.every(id => storedParticipants.has(id));
++      });
++      if (duplicate) throw new HttpError(409, 'This expense has already been recorded.');
+       if (group.expenses.reduce((total, expense) => total + expense.amount, amount) > moneyLimit) {
+         throw new HttpError(409, 'Group amount limit reached.');
+       }
+       const whole = Math.trunc(amount / participantIds.length);
+       const remainder = amount - whole * participantIds.length;
+       const expense: Expense = {
+-        id: randomUUID(), createdAt: new Date().toISOString(), description: requiredLabel(body.description),
++        id: randomUUID(), createdAt: new Date().toISOString(), description,
+         payerId, participantIds, amount,
+         shares: participantIds.map((memberId, index) => ({ memberId, amount: index < remainder ? whole + 1 : whole }))
+       };

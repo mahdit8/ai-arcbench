@@ -1,0 +1,33 @@
+diff --git a/architectures/simple-monolith/server.ts b/architectures/simple-monolith/server.ts
+index cd1da4d..d7a2a56 100644
+--- a/architectures/simple-monolith/server.ts
++++ b/architectures/simple-monolith/server.ts
+@@ -97,14 +97,26 @@ http(async (req, res) => {
+         throw new HttpError(400, 'Select participants.');
+       }
+       const participantIds = body.participantIds.map(value => memberId(group.members, value)).sort();
+-      if (new Set(participantIds).size !== participantIds.length) {
++      const participants = new Set(participantIds);
++      if (participants.size !== participantIds.length) {
+         throw new HttpError(400, 'Select each participant once.');
+       }
+       const amount = entryAmount(body.amount, group.expenses);
++      const description = text(body.description);
++      const duplicate = group.expenses.some(expense => {
++        if (expense.payerId !== payerId || expense.amount !== amount || expense.description.trim() !== description) {
++          return false;
++        }
++        const existingParticipants = new Set(expense.participantIds);
++        return existingParticipants.size === participants.size &&
++          participantIds.every(id => existingParticipants.has(id));
++      });
++      if (duplicate) throw new HttpError(409, 'An identical expense already exists.');
++
+       const base = Math.floor(amount / participantIds.length);
+       const remaining = amount % participantIds.length;
+       record = {
+-        id, createdAt, description: text(body.description), payerId, participantIds, amount,
++        id, createdAt, description, payerId, participantIds, amount,
+         shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
+       };
+       group.expenses.push(record);

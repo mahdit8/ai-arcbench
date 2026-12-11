@@ -1,0 +1,91 @@
+diff --git a/architectures/modular-monolith/modules/expenses/index.ts b/architectures/modular-monolith/modules/expenses/index.ts
+index b9e400c..a68ca03 100644
+--- a/architectures/modular-monolith/modules/expenses/index.ts
++++ b/architectures/modular-monolith/modules/expenses/index.ts
+@@ -4,6 +4,55 @@ import { ModuleError } from '../../errors.ts';
+ import type { State } from '../../state.ts';
+ import type { Groups } from '../groups/index.ts';
+ 
++const totalBasisPoints = 10_000;
++type Percentages = NonNullable<Expense['percentages']>;
++
++function validatePercentages(input: unknown, participants: Set<string>): Percentages {
++  const invalid = () => new ModuleError(400, 'Provide one positive percentage weight per participant, totaling 10,000 basis points.');
++  if (!Array.isArray(input) || input.length !== participants.size) throw invalid();
++
++  const weights = new Map<string, number>();
++  let total = 0;
++  for (const entry of input) {
++    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw invalid();
++    const { memberId, basisPoints } = entry as Record<string, unknown>;
++    if (typeof memberId !== 'string' || !participants.has(memberId) || weights.has(memberId) ||
++        typeof basisPoints !== 'number' || !Number.isInteger(basisPoints) ||
++        basisPoints <= 0 || basisPoints > totalBasisPoints) {
++      throw invalid();
++    }
++    weights.set(memberId, basisPoints);
++    total += basisPoints;
++  }
++  if (total !== totalBasisPoints) throw invalid();
++
++  return [...weights.keys()].sort().map(memberId => ({ memberId, basisPoints: weights.get(memberId)! }));
++}
++
++function proportionalShares(amount: number, percentages: Percentages): Expense['shares'] {
++  const units = BigInt(amount);
++  const divisor = BigInt(totalBasisPoints);
++  let leftover = amount;
++  const allocations = percentages.map(({ memberId, basisPoints }) => {
++    const product = units * BigInt(basisPoints);
++    const share = Number(product / divisor);
++    leftover -= share;
++    return { memberId, amount: share, remainder: Number(product % divisor) };
++  });
++
++  // Stable sorting keeps member ID order when remainders are equal.
++  const byRemainder = [...allocations].sort((a, b) => b.remainder - a.remainder);
++  for (const allocation of byRemainder.slice(0, leftover)) allocation.amount++;
++
++  return allocations.map(({ memberId, amount }) => ({ memberId, amount }));
++}
++
++function equalShares(amount: number, participantIds: string[]): Expense['shares'] {
++  let extra = amount % participantIds.length;
++  const equalShare = (amount - extra) / participantIds.length;
++  return participantIds.map(memberId => ({ memberId, amount: equalShare + Number(extra-- > 0) }));
++}
++
+ export function expensesModule(store: State['expenses'], groups: Pick<Groups, 'members'>) {
+   return {
+     history: store.read,
+@@ -18,22 +67,25 @@ export function expensesModule(store: State['expenses'], groups: Pick<Groups, 'm
+         if (typeof id !== 'string' || !members.has(id)) throw new ModuleError(400, 'Select a member of this group.');
+         participantIds.push(id);
+       }
+-      if (new Set(participantIds).size !== participantIds.length) throw new ModuleError(400, 'Select each participant once.');
++      const participants = new Set(participantIds);
++      if (participants.size !== participantIds.length) throw new ModuleError(400, 'Select each participant once.');
+       participantIds.sort();
+ 
+       if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0 || amount > moneyLimit) {
+         throw new ModuleError(400, 'Enter a positive integer amount within the limit.');
+       }
++      const percentages = input.percentages === undefined ? undefined : validatePercentages(input.percentages, participants);
+       if (history.reduce((sum, entry) => sum + entry.amount, amount) > moneyLimit) {
+         throw new ModuleError(409, 'Group amount limit reached.');
+       }
+       const description = typeof input.description === 'string' ? input.description.trim() : '';
+       if (!description || Array.from(description).length > 100) throw new ModuleError(400, 'Enter 1–100 characters.');
+ 
+-      let extra = amount % participantIds.length;
+-      const equalShare = (amount - extra) / participantIds.length;
+-      const shares = participantIds.map(memberId => ({ memberId, amount: equalShare + Number(extra-- > 0) }));
+-      const expense: Expense = { id: randomUUID(), createdAt: new Date().toISOString(), description, payerId, participantIds, amount, shares };
++      const shares = percentages ? proportionalShares(amount, percentages) : equalShares(amount, participantIds);
++      const expense: Expense = {
++        id: randomUUID(), createdAt: new Date().toISOString(), description, payerId, participantIds, amount, shares,
++        ...(percentages && { percentages })
++      };
+       store.save(groupId, [...history, expense]);
+       return expense;
+     }

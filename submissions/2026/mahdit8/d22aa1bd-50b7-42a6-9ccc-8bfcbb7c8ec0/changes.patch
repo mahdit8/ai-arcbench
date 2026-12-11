@@ -1,0 +1,84 @@
+diff --git a/architectures/layered/service.ts b/architectures/layered/service.ts
+index 04e880d..0619d2d 100644
+--- a/architectures/layered/service.ts
++++ b/architectures/layered/service.ts
+@@ -38,6 +38,57 @@ function positiveAmount(value: unknown, ledger: readonly { amount: number }[]) {
+   return value;
+ }
+ 
++function validatePercentages(input: unknown, participants: ReadonlySet<string>): NonNullable<Expense['percentages']> {
++  if (!Array.isArray(input) || input.length !== participants.size) {
++    throw new ServiceError('input', 'Enter one percentage per participant.');
++  }
++  const percentages: NonNullable<Expense['percentages']> = [];
++  const seen = new Set<string>();
++  let total = 0;
++  for (const entry of input as unknown[]) {
++    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
++      throw new ServiceError('input', 'Enter one percentage per participant.');
++    }
++    const { memberId, basisPoints } = entry as Record<string, unknown>;
++    if (typeof memberId !== 'string' || !participants.has(memberId) || seen.has(memberId)) {
++      throw new ServiceError('input', 'Enter one percentage per participant.');
++    }
++    if (typeof basisPoints !== 'number' || !Number.isInteger(basisPoints) || basisPoints <= 0 || basisPoints > 10_000) {
++      throw new ServiceError('input', 'Enter positive integer basis points.');
++    }
++    seen.add(memberId);
++    percentages.push({ memberId, basisPoints });
++    total += basisPoints;
++  }
++  if (total !== 10_000) throw new ServiceError('input', 'Percentages must total 10,000 basis points.');
++  return percentages.sort((a, b) => compareMemberIds(a.memberId, b.memberId));
++}
++
++function compareMemberIds(a: string, b: string) {
++  return a < b ? -1 : a > b ? 1 : 0;
++}
++
++function percentageShares(amount: number, percentages: NonNullable<Expense['percentages']>): Expense['shares'] {
++  const minorUnits = BigInt(amount);
++  let leftover = amount;
++  const allocations = percentages.map(({ memberId, basisPoints }) => {
++    const weighted = minorUnits * BigInt(basisPoints);
++    const share = Number(weighted / 10_000n);
++    leftover -= share;
++    return { memberId, amount: share, remainder: Number(weighted % 10_000n) };
++  });
++  const ranked = [...allocations].sort((a, b) =>
++    b.remainder - a.remainder || compareMemberIds(a.memberId, b.memberId));
++  for (let index = 0; index < leftover; index++) ranked[index].amount++;
++  return allocations.map(({ memberId, amount }) => ({ memberId, amount }));
++}
++
++function equalShares(amount: number, participantIds: string[]): Expense['shares'] {
++  const remainder = amount % participantIds.length;
++  const quotient = (amount - remainder) / participantIds.length;
++  return participantIds.map((memberId, index) => ({ memberId, amount: quotient + (index < remainder ? 1 : 0) }));
++}
++
+ function ledgerBalances(group: StoredGroup) {
+   const ledger = new Map<string, number>();
+   for (const { id } of group.members) ledger.set(id, 0);
+@@ -97,18 +148,14 @@ export function createService(repository: Repository) {
+         participants.add(member);
+       }
+       const participantIds = [...participants].sort();
++      const percentages = input.percentages === undefined ? undefined : validatePercentages(input.percentages, participants);
+       const amount = positiveAmount(input.amount, group.expenses);
+-      let remainder = amount % participantIds.length;
+-      const quotient = (amount - remainder) / participantIds.length;
+       const expense: Expense = {
+         id: randomUUID(), createdAt: new Date().toISOString(), description: requiredText(input.description),
+         amount, payerId, participantIds,
+-        shares: participantIds.map(memberId => {
+-          const extra = remainder > 0 ? 1 : 0;
+-          remainder -= extra;
+-          return { memberId, amount: quotient + extra };
+-        })
++        shares: percentages ? percentageShares(amount, percentages) : equalShares(amount, participantIds)
+       };
++      if (percentages) expense.percentages = percentages;
+       repository.replace({ ...group, expenses: [...group.expenses, expense] });
+       return expense;
+     },

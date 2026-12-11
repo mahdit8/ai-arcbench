@@ -1,0 +1,1 @@
+{"type":"result","agent":"codex","agentOutcome":"completed","wallMs":169953,"apiMs":null,"inputTokens":21240,"outputTokens":5844,"cacheReadTokens":296320,"cacheWriteTokens":0,"costUsd":null,"turns":1,"toolCalls":12,"permissionModeObserved":null,"permissionDenials":null,"modelsObserved":["gpt-6.2-sol"]}

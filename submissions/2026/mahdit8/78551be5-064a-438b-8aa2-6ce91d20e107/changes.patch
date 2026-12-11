@@ -1,0 +1,114 @@
+diff --git a/architectures/simple-monolith/server.ts b/architectures/simple-monolith/server.ts
+index cd1da4d..8763b2d 100644
+--- a/architectures/simple-monolith/server.ts
++++ b/architectures/simple-monolith/server.ts
+@@ -1,13 +1,14 @@
+ import { randomUUID } from 'node:crypto';
+-import { moneyLimit, type GroupDetail, type Group, type Member } from '../../specification/contract.ts';
++import { moneyLimit, type Expense, type GroupDetail, type Group, type Member } from '../../specification/contract.ts';
+ import { demo } from '../../specification/demo.ts';
+ import { http, HttpError, json, jsonBody } from '../../tooling/http.ts';
+ import { backendOptions, openSnapshot } from '../../tooling/storage.ts';
+ 
+ const architecture = 'simple-monolith';
+ const options = backendOptions(architecture, 4311);
+-const store = openSnapshot(options.data, demo);
+-type RecordGroup = ReturnType<typeof demo>[number];
++type ExpenseRecord = Expense & { reversedAt?: string };
++type RecordGroup = Omit<GroupDetail, 'balances' | 'expenses'> & { expenses: ExpenseRecord[] };
++const store = openSnapshot<RecordGroup[]>(options.data, demo);
+ 
+ function header({ id, name, currency, createdAt }: Group): Group {
+   return { id, name, currency, createdAt };
+@@ -16,6 +17,7 @@ function header({ id, name, currency, createdAt }: Group): Group {
+ function balances(group: RecordGroup): GroupDetail['balances'] {
+   const amounts = new Map(group.members.map(member => [member.id, 0]));
+   for (const expense of group.expenses) {
++    if (expense.reversedAt !== undefined) continue;
+     amounts.set(expense.payerId, amounts.get(expense.payerId)! + expense.amount);
+     for (const share of expense.shares) {
+       amounts.set(share.memberId, amounts.get(share.memberId)! - share.amount);
+@@ -50,6 +52,26 @@ function entryAmount(value: unknown, entries: { amount: number }[]) {
+   return value;
+ }
+ 
++function buildExpense(group: RecordGroup, body: Record<string, unknown>, id: string, createdAt: string): Expense {
++  const payerId = memberId(group.members, body.payerId);
++  if (!Array.isArray(body.participantIds) || !body.participantIds.length) {
++    throw new HttpError(400, 'Select participants.');
++  }
++  const participantIds = body.participantIds.map(value => memberId(group.members, value)).sort();
++  if (new Set(participantIds).size !== participantIds.length) {
++    throw new HttpError(400, 'Select each participant once.');
++  }
++  const description = text(body.description);
++  const otherActiveExpenses = group.expenses.filter(expense => expense.reversedAt === undefined && expense.id !== id);
++  const amount = entryAmount(body.amount, otherActiveExpenses);
++  const base = Math.floor(amount / participantIds.length);
++  const remaining = amount % participantIds.length;
++  return {
++    id, createdAt, description, payerId, participantIds, amount,
++    shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
++  };
++}
++
+ http(async (req, res) => {
+   const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+   const method = req.method;
+@@ -72,6 +94,28 @@ http(async (req, res) => {
+     store.save([...store.read(), group]);
+     return json(res, 201, header(group));
+   }
++  const expenseMatch = /^\/groups\/([^/]+)\/expenses\/([^/]+)(\/reverse)?$/.exec(path);
++  if (expenseMatch && method === (expenseMatch[3] ? 'POST' : 'PUT')) {
++    const replacement = expenseMatch[3] ? undefined : await jsonBody(req).then(
++      body => ({ body }),
++      (error: unknown) => ({ error })
++    );
++    // Read the current ledger after parsing, which can yield to other writes.
++    const groups = store.read();
++    const group = groups.find(item => item.id === expenseMatch[1]);
++    if (!group) throw new HttpError(404, 'Group not found.');
++    const expense = group.expenses.find(item => item.id === expenseMatch[2]);
++    if (!expense) throw new HttpError(404, 'Expense not found.');
++    if (expense.reversedAt !== undefined) throw new HttpError(409, 'Expense has already been reversed.');
++    if (replacement && 'error' in replacement) throw replacement.error;
++
++    const record = replacement
++      ? buildExpense(group, replacement.body, expense.id, expense.createdAt)
++      : { ...expense, reversedAt: new Date().toISOString() };
++    const expenses = group.expenses.map(item => item.id === expense.id ? record : item);
++    store.save(groups.map(item => item.id === group.id ? { ...group, expenses } : item));
++    return json(res, 200, record);
++  }
+   const match = /^\/groups\/([^/]+)(?:\/(members|expenses|settlements))?$/.exec(path);
+   if (!match || (match[2] ? method !== 'POST' : method !== 'GET')) {
+     throw new HttpError(404, 'Route not found.');
+@@ -91,25 +135,10 @@ http(async (req, res) => {
+       record = { id, name: text(body.name) };
+       group.members.push(record);
+       break;
+-    case 'expenses': {
+-      const payerId = memberId(group.members, body.payerId);
+-      if (!Array.isArray(body.participantIds) || !body.participantIds.length) {
+-        throw new HttpError(400, 'Select participants.');
+-      }
+-      const participantIds = body.participantIds.map(value => memberId(group.members, value)).sort();
+-      if (new Set(participantIds).size !== participantIds.length) {
+-        throw new HttpError(400, 'Select each participant once.');
+-      }
+-      const amount = entryAmount(body.amount, group.expenses);
+-      const base = Math.floor(amount / participantIds.length);
+-      const remaining = amount % participantIds.length;
+-      record = {
+-        id, createdAt, description: text(body.description), payerId, participantIds, amount,
+-        shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
+-      };
++    case 'expenses':
++      record = buildExpense(group, body, id, createdAt);
+       group.expenses.push(record);
+       break;
+-    }
+     case 'settlements': {
+       const fromId = memberId(group.members, body.fromId);
+       const toId = memberId(group.members, body.toId);

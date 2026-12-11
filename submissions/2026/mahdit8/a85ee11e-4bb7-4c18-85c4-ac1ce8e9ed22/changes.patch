@@ -1,0 +1,87 @@
+diff --git a/architectures/simple-monolith/server.ts b/architectures/simple-monolith/server.ts
+index cd1da4d..71087d6 100644
+--- a/architectures/simple-monolith/server.ts
++++ b/architectures/simple-monolith/server.ts
+@@ -1,5 +1,5 @@
+ import { randomUUID } from 'node:crypto';
+-import { moneyLimit, type GroupDetail, type Group, type Member } from '../../specification/contract.ts';
++import { moneyLimit, type Expense, type GroupDetail, type Group, type Member } from '../../specification/contract.ts';
+ import { demo } from '../../specification/demo.ts';
+ import { http, HttpError, json, jsonBody } from '../../tooling/http.ts';
+ import { backendOptions, openSnapshot } from '../../tooling/storage.ts';
+@@ -50,6 +50,55 @@ function entryAmount(value: unknown, entries: { amount: number }[]) {
+   return value;
+ }
+ 
++const totalBasisPoints = 10_000;
++type Percentages = NonNullable<Expense['percentages']>;
++
++function expensePercentages(value: unknown, participantIds: string[]): Percentages {
++  if (!Array.isArray(value) || value.length !== participantIds.length) {
++    throw new HttpError(400, 'Enter one percentage per participant.');
++  }
++
++  const participants = new Set(participantIds);
++  const weights = new Map<string, number>();
++  let total = 0;
++  for (const entry of value as unknown[]) {
++    if (!entry || typeof entry !== 'object' || !('memberId' in entry) || !('basisPoints' in entry)) {
++      throw new HttpError(400, 'Enter a member ID and basis points for each participant.');
++    }
++    const { memberId, basisPoints } = entry;
++    if (typeof memberId !== 'string' || !participants.has(memberId) || weights.has(memberId)) {
++      throw new HttpError(400, 'Enter one percentage per participant.');
++    }
++    if (typeof basisPoints !== 'number' || !Number.isInteger(basisPoints) ||
++        basisPoints < 1 || basisPoints > totalBasisPoints) {
++      throw new HttpError(400, 'Enter positive integer basis points.');
++    }
++    weights.set(memberId, basisPoints);
++    total += basisPoints;
++  }
++  if (total !== totalBasisPoints) {
++    throw new HttpError(400, 'Basis points must add up to 10,000.');
++  }
++  return participantIds.map(memberId => ({ memberId, basisPoints: weights.get(memberId)! }));
++}
++
++function percentageShares(amount: number, percentages: Percentages): Expense['shares'] {
++  const denominator = BigInt(totalBasisPoints);
++  const minorUnits = BigInt(amount);
++  const allocations = percentages.map(({ memberId, basisPoints }) => {
++    const numerator = minorUnits * BigInt(basisPoints);
++    return {
++      share: { memberId, amount: Number(numerator / denominator) },
++      remainder: Number(numerator % denominator)
++    };
++  });
++  const remaining = amount - allocations.reduce((total, { share }) => total + share.amount, 0);
++  // A stable sort keeps equal remainders in ascending member ID order.
++  const ranked = [...allocations].sort((a, b) => b.remainder - a.remainder);
++  for (const { share } of ranked.slice(0, remaining)) share.amount += 1;
++  return allocations.map(({ share }) => share);
++}
++
+ http(async (req, res) => {
+   const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+   const method = req.method;
+@@ -100,13 +149,17 @@ http(async (req, res) => {
+       if (new Set(participantIds).size !== participantIds.length) {
+         throw new HttpError(400, 'Select each participant once.');
+       }
++      const percentages = 'percentages' in body ? expensePercentages(body.percentages, participantIds) : undefined;
+       const amount = entryAmount(body.amount, group.expenses);
+       const base = Math.floor(amount / participantIds.length);
+       const remaining = amount % participantIds.length;
+       record = {
+         id, createdAt, description: text(body.description), payerId, participantIds, amount,
+-        shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
+-      };
++        shares: percentages
++          ? percentageShares(amount, percentages)
++          : participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) })),
++        ...(percentages && { percentages })
++      } satisfies Expense;
+       group.expenses.push(record);
+       break;
+     }

@@ -1,0 +1,131 @@
+diff --git a/architectures/simple-monolith/server.ts b/architectures/simple-monolith/server.ts
+index cd1da4d..6cac711 100644
+--- a/architectures/simple-monolith/server.ts
++++ b/architectures/simple-monolith/server.ts
+@@ -1,13 +1,15 @@
+ import { randomUUID } from 'node:crypto';
+-import { moneyLimit, type GroupDetail, type Group, type Member } from '../../specification/contract.ts';
++import { moneyLimit, type Expense, type GroupDetail, type Group, type Member } from '../../specification/contract.ts';
+ import { demo } from '../../specification/demo.ts';
+ import { http, HttpError, json, jsonBody } from '../../tooling/http.ts';
+ import { backendOptions, openSnapshot } from '../../tooling/storage.ts';
+ 
++type StoredExpense = Expense & { reversedAt?: string };
++type RecordGroup = Omit<ReturnType<typeof demo>[number], 'expenses'> & { expenses: StoredExpense[] };
++
+ const architecture = 'simple-monolith';
+ const options = backendOptions(architecture, 4311);
+-const store = openSnapshot(options.data, demo);
+-type RecordGroup = ReturnType<typeof demo>[number];
++const store = openSnapshot<RecordGroup[]>(options.data, demo);
+ 
+ function header({ id, name, currency, createdAt }: Group): Group {
+   return { id, name, currency, createdAt };
+@@ -16,6 +18,7 @@ function header({ id, name, currency, createdAt }: Group): Group {
+ function balances(group: RecordGroup): GroupDetail['balances'] {
+   const amounts = new Map(group.members.map(member => [member.id, 0]));
+   for (const expense of group.expenses) {
++    if (expense.reversedAt !== undefined) continue;
+     amounts.set(expense.payerId, amounts.get(expense.payerId)! + expense.amount);
+     for (const share of expense.shares) {
+       amounts.set(share.memberId, amounts.get(share.memberId)! - share.amount);
+@@ -50,6 +53,28 @@ function entryAmount(value: unknown, entries: { amount: number }[]) {
+   return value;
+ }
+ 
++function expenseFields(group: RecordGroup, body: Record<string, unknown>, replacedIndex = -1) {
++  const payerId = memberId(group.members, body.payerId);
++  if (!Array.isArray(body.participantIds) || !body.participantIds.length) {
++    throw new HttpError(400, 'Select participants.');
++  }
++  const participantIds = body.participantIds.map(value => memberId(group.members, value)).sort();
++  if (new Set(participantIds).size !== participantIds.length) {
++    throw new HttpError(400, 'Select each participant once.');
++  }
++  const description = text(body.description);
++  const activeExpenses = group.expenses.filter((expense, index) =>
++    expense.reversedAt === undefined && index !== replacedIndex
++  );
++  const amount = entryAmount(body.amount, activeExpenses);
++  const base = Math.floor(amount / participantIds.length);
++  const remaining = amount % participantIds.length;
++  return {
++    description, payerId, participantIds, amount,
++    shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
++  };
++}
++
+ http(async (req, res) => {
+   const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+   const method = req.method;
+@@ -72,42 +97,42 @@ http(async (req, res) => {
+     store.save([...store.read(), group]);
+     return json(res, 201, header(group));
+   }
+-  const match = /^\/groups\/([^/]+)(?:\/(members|expenses|settlements))?$/.exec(path);
+-  if (!match || (match[2] ? method !== 'POST' : method !== 'GET')) {
++  const match = /^\/groups\/([^/]+)(?:\/(members|expenses|settlements)(?:\/([^/]+)(\/reverse)?)?)?$/.exec(path);
++  if (!match) throw new HttpError(404, 'Route not found.');
++  const [, groupId, resource, expenseId, reverse] = match;
++  const expectedMethod = expenseId && !reverse ? 'PUT' : resource ? 'POST' : 'GET';
++  if (method !== expectedMethod || (expenseId && resource !== 'expenses')) {
+     throw new HttpError(404, 'Route not found.');
+   }
+-  const body = match[2] ? await jsonBody(req) : {};
++  const body = resource && !reverse ? await jsonBody(req) : {};
+   const groups = store.read();
+-  const original = groups.find(item => item.id === match[1]);
++  const original = groups.find(item => item.id === groupId);
+   if (!original) throw new HttpError(404, 'Group not found.');
+-  if (!match[2]) return json(res, 200, { ...original, balances: balances(original) });
++  if (!resource) return json(res, 200, { ...original, balances: balances(original) });
+ 
+   const group = structuredClone(original);
+   const id = randomUUID();
+   const createdAt = new Date().toISOString();
+   let record;
+-  switch (match[2]) {
++  switch (resource) {
+     case 'members':
+       record = { id, name: text(body.name) };
+       group.members.push(record);
+       break;
+     case 'expenses': {
+-      const payerId = memberId(group.members, body.payerId);
+-      if (!Array.isArray(body.participantIds) || !body.participantIds.length) {
+-        throw new HttpError(400, 'Select participants.');
+-      }
+-      const participantIds = body.participantIds.map(value => memberId(group.members, value)).sort();
+-      if (new Set(participantIds).size !== participantIds.length) {
+-        throw new HttpError(400, 'Select each participant once.');
++      if (expenseId) {
++        const index = group.expenses.findIndex(expense => expense.id === expenseId);
++        if (index === -1) throw new HttpError(404, 'Expense not found.');
++        const expense = group.expenses[index];
++        if (expense.reversedAt !== undefined) throw new HttpError(409, 'Expense has been reversed.');
++        record = reverse
++          ? { ...expense, reversedAt: createdAt }
++          : { id: expense.id, createdAt: expense.createdAt, ...expenseFields(group, body, index) };
++        group.expenses[index] = record;
++      } else {
++        record = { id, createdAt, ...expenseFields(group, body) };
++        group.expenses.push(record);
+       }
+-      const amount = entryAmount(body.amount, group.expenses);
+-      const base = Math.floor(amount / participantIds.length);
+-      const remaining = amount % participantIds.length;
+-      record = {
+-        id, createdAt, description: text(body.description), payerId, participantIds, amount,
+-        shares: participantIds.map((memberId, index) => ({ memberId, amount: base + Number(index < remaining) }))
+-      };
+-      group.expenses.push(record);
+       break;
+     }
+     case 'settlements': {
+@@ -126,5 +151,5 @@ http(async (req, res) => {
+     }
+   }
+   store.save(groups.map(item => item.id === group.id ? group : item));
+-  json(res, 201, record);
++  json(res, expenseId ? 200 : 201, record);
+ }).listen(options.port, '127.0.0.1');

@@ -1,0 +1,36 @@
+diff --git a/architectures/hexagonal/core/application.ts b/architectures/hexagonal/core/application.ts
+index d0a9406..ea060b8 100644
+--- a/architectures/hexagonal/core/application.ts
++++ b/architectures/hexagonal/core/application.ts
+@@ -43,10 +43,21 @@ export function application(ledger: LedgerPort, identity: IdentityPort): SplitBi
+         throw new Rejection('invalid', 'Select participants.');
+       }
+       const participantIds = requireIds(group, fields.participantIds).sort();
+-      if (new Set(participantIds).size !== participantIds.length) {
++      const participants = new Set(participantIds);
++      if (participants.size !== participantIds.length) {
+         throw new Rejection('invalid', 'Select each participant once.');
+       }
+       const amount = recordingAmount(fields.amount, group.expenses);
++      const description = recordName(fields.description);
++      const duplicate = group.expenses.some(expense => {
++        if (expense.payerId !== payerId || expense.amount !== amount || expense.description.trim() !== description) {
++          return false;
++        }
++        const recordedParticipants = new Set(expense.participantIds);
++        return recordedParticipants.size === participants.size && participantIds.every(id => recordedParticipants.has(id));
++      });
++      if (duplicate) throw new Rejection('conflict', 'Expense already recorded.');
++
+       const count = participantIds.length;
+       const quotient = Math.floor(amount / count);
+       const remainder = amount % count;
+@@ -54,7 +65,7 @@ export function application(ledger: LedgerPort, identity: IdentityPort): SplitBi
+         memberId, amount: quotient + (index < remainder ? 1 : 0)
+       }));
+       const expense = {
+-        id: identity.id(), createdAt: identity.now(), description: recordName(fields.description),
++        id: identity.id(), createdAt: identity.now(), description,
+         amount, shares, participantIds, payerId
+       };
+       ledger.update({ ...group, expenses: group.expenses.concat(expense) });
